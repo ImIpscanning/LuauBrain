@@ -18,7 +18,7 @@ Rama de trabajo: `feat/codex-core`, basada en main `08a29a8`. Revisión/contrato
 - `cargo test --workspace`: pasó para persistencia, dedupe, CAS/concurrencia, FTS, aislamiento, paginación, backup/restauración, parser Luau e indexado. El watcher también pasó. El incremento de integración añade filtros globales de GUI, estadísticas y token de cambio, conservando el scope obligatorio de MCP; 10 pruebas Rust pasaron.
 - `cargo build --release`: pasó también para el incremento de integración; el smoke MCP release volvió a pasar con 19 herramientas.
 - `node scripts/mcp-smoke.mjs`: pasó handshake initialize, herramientas tipadas, llamadas reales y recuperación entre dos procesos. La prueba actual incluye 19 herramientas y volvió a pasar después de integrar la GUI.
-- Frontend integrado: typecheck, lint sin avisos, 15 pruebas y build pasaron después de corregir el adaptador y los borradores. Monaco está cargado de forma diferida; su chunk (~2.55MB sin gzip) sigue siendo grande.
+- Frontend integrado: typecheck, lint sin avisos, 16 pruebas y build pasaron después de corregir el adaptador y los borradores. Monaco está cargado de forma diferida; su chunk (~2.55MB sin gzip) sigue siendo grande.
 - Benchmarks reales: [BENCHMARKS.md](BENCHMARKS.md). p95 ~2.05/18.47/196.84ms a 1k/10k/100k memorias sintéticas. No son mediciones de GUI/Windows.
 - Check nativo Tauri en Linux: **bloqueado** al compilar glib-sys/gobject-sys por ausencia de GTK/WebKit y archivos pkg-config. No se afirma build nativo ni ejecución GUI. CI inicial confirmó core Windows/Linux y frontend. El primer check nativo Windows falló por icon.ico ausente; corregido en integración y pendiente de nueva ejecución.
 
@@ -34,4 +34,4 @@ No instalador publicado, release creada, hooks instalados ni cambios en Claude l
 
 ## Revisión de la entrega de Claude 6ed5bdc
 
-Se conservaron shell, vistas, tests y motor adaptado MIT. Se corrigieron envelopes de argumentos, mapeo SearchHit/Graph/McpStatus, límites incompatibles 200–400 frente a 100, alias de kinds, paginación Memory, captura de revisión al editar y refresh entre procesos. Se agregó Monaco a la edición de memorias. remove_project y guardado de archivos siguen mostrando no implementado; no se inventa disponibilidad. La rama de Claude no se modifica.
+Se conservaron shell, vistas, tests y motor adaptado MIT. Se corrigieron envelopes de argumentos, mapeo SearchHit/Graph/McpStatus, límites incompatibles 200–400 frente a 100, alias de kinds, paginación Memory, captura de revisión al editar y refresh entre procesos. Se agregó Monaco a la edición y creación manual de memorias, con una prueba de interacción del diálogo. El salto desde una memoria ahora pide su subgrafo de foco, incluso fuera de la página de overview. remove_project y guardado de archivos siguen mostrando no implementado; no se inventa disponibilidad. La rama de Claude no se modifica.

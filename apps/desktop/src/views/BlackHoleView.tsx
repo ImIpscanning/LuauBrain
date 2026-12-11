@@ -34,7 +34,7 @@ export function BlackHoleView() {
   const engine = useRef<BlackHoleHandle>(null);
   const stage = useRef<HTMLDivElement>(null);
 
-  const graphQ = useQuery(b => b.getGraph({ projectId, limit: Math.max(settings.maxNodes * 2, 400) }), [projectId, settings.maxNodes]);
+  const graphQ = useQuery(b => b.getGraph({ projectId,focusId,limit:100 }), [projectId,focusId]);
   const projectsQ = useQuery(b => b.listProjects(), []);
 
   const adapted = useMemo(() => graphQ.data && adaptGraph(graphQ.data, {

@@ -16,11 +16,11 @@ const KIND_LABELS: Record<string, string> = {
   preference: 'Preferencias', session: 'Sesiones', task: 'Pendientes', documentation: 'Documentación',
 };
 
-function MemoryDetail({ memory, onChanged }: { memory: Memory; onChanged(): void }) {
+function MemoryDetail({ memory, onChanged,onDraft }: { memory: Memory; onChanged(): void;onDraft(memory:Memory|null):void }) {
   const backend = useApp(s => s.backend);
   const go = useApp(s => s.go);
   const [editing, setLocalEditing] = useState(false);
-  const setEditing=(value:boolean)=>{setLocalEditing(value);useApp.getState().setUnsavedChanges(value);};
+  const setEditing=(value:boolean)=>{setLocalEditing(value);useApp.getState().setUnsavedChanges(value);onDraft(value?memory:null);};
   const [draft, setDraft] = useState({ title: memory.title, body: memory.body, tags: memory.tags.join(', '),revision:memory.revision });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -98,12 +98,33 @@ function MemoryDetail({ memory, onChanged }: { memory: Memory; onChanged(): void
   );
 }
 
+
+function NewMemoryDialog({projectId,onClose,onCreated}:{projectId:string|null;onClose():void;onCreated(m:Memory):void}){
+  const backend=useApp(s=>s.backend);const projects=useQuery(b=>b.listProjects(),[]);
+  const [project,setProject]=useState(projectId??''),[title,setTitle]=useState(''),[body,setBody]=useState(''),[kind,setKind]=useState('decision'),[tags,setTags]=useState('');
+  const [busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null);
+  const close=()=>{if(!(title||body)||window.confirm('¿Descartar la memoria sin guardar?'))onClose();};
+  return <div className="overlay"><form className="dialog" role="dialog" aria-modal="true" aria-labelledby="new-memory-title" onSubmit={async e=>{e.preventDefault();if(!backend)return;setBusy(true);setError(null);try{const m=await backend.saveMemory({projectId:project,kind,title,body,tags:tags.split(',').map(t=>t.trim()).filter(Boolean),sourceRefs:['manual:desktop']});onCreated(m);}catch(e){setError(normalizeError(e));}finally{setBusy(false);}}}>
+    <h3 id="new-memory-title">Nueva memoria</h3>
+    <label className="field">Proyecto<select className="select" required value={project} onChange={e=>setProject(e.target.value)}><option value="">Selecciona un proyecto</option>{projects.data?.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+    <label className="field">Tipo<select className="select" value={kind} onChange={e=>setKind(e.target.value)}>{KINDS.map(k=><option key={k} value={k}>{KIND_LABELS[k]}</option>)}</select></label>
+    <label className="field">Título<input className="input" required maxLength={256} value={title} onChange={e=>setTitle(e.target.value)}/></label>
+    <Suspense fallback={<p>Cargando editor…</p>}><Editor value={body} onChange={setBody} readOnly={busy}/></Suspense>
+    <label className="field">Etiquetas<input className="input" value={tags} onChange={e=>setTags(e.target.value)} placeholder="luau, arquitectura"/></label>
+    {error!=null&&<ErrorState error={error} what="la memoria"/>}
+    <div className="actions"><button type="button" className="btn btn-ghost" disabled={busy} onClick={close}>Cancelar</button><button type="submit" className="btn btn-primary" disabled={busy||!project||!title.trim()}>Guardar</button></div>
+  </form></div>;
+}
+
 export function MemoryView() {
   const projectId = useApp(s => s.projectId);
+  const unsaved=useApp(s=>s.hasUnsavedChanges);
   const focusId = useApp(s => s.focusId);
   const [kind, setKind] = useState<string | null>(null);
   const [state, setState] = useState<'active' | 'archived'>('active');
   const [mode, setMode] = useState<'list' | 'timeline'>('list');
+  const [draftSnapshot,setDraftSnapshot]=useState<Memory|null>(null);
+  const [creating,setCreating]=useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(focusId);
   const scope=JSON.stringify([projectId,kind,state]);
   const [paging,setPaging]=useState<{scope:string;cursor:string|null;history:(string|null)[]}>({scope:'',cursor:null,history:[]});
@@ -128,7 +149,7 @@ export function MemoryView() {
     return out;
   }, [items, mode]);
 
-  const selected = items.find(m => m.id === selectedId) ?? (focused.data && focused.data.id === selectedId ? focused.data : null);
+  const selected = items.find(m => m.id === selectedId) ?? (focused.data && focused.data.id === selectedId ? focused.data : null)??(draftSnapshot?.id===selectedId?draftSnapshot:null);
   const scroller = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual is the list virtualiser of record here.
   const virtual = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: i => (rows[i]?.type === 'day' ? 34 : 58), overscan: 8 });
@@ -138,6 +159,7 @@ export function MemoryView() {
       <div className="toolbar" style={{ flexWrap: 'wrap' }}>
         <Segmented label="Estado" value={state} onChange={setState} options={[{ value: 'active', label: 'Activas' }, { value: 'archived', label: 'Archivadas' }]} />
         <div className="spacer" />
+        <button className="btn btn-sm btn-primary" disabled={unsaved} onClick={()=>setCreating(true)}>Nueva memoria</button>
         <Segmented label="Modo" value={mode} onChange={setMode} options={[{ value: 'list', label: 'Lista' }, { value: 'timeline', label: 'Timeline' }]} />
       </div>
       <div style={{ display: 'flex', gap: 4, padding: '8px 12px', flexWrap: 'wrap', borderBottom: '1px solid var(--line)' }}>
@@ -161,7 +183,7 @@ export function MemoryView() {
                         {r.type === 'day' ? (
                           <div className="section-title" style={{ padding: '14px 14px 4px', display: 'flex', gap: 6, alignItems: 'center' }}><CalendarClock size={12} />{r.day}</div>
                         ) : (
-                          <div className="row interactive" role="option" aria-selected={r.m.id === selectedId} onClick={() => {if(!useApp.getState().hasUnsavedChanges||window.confirm('Hay cambios sin guardar. ¿Descartarlos?')){useApp.getState().setUnsavedChanges(false);setSelectedId(r.m.id);}}} style={{ height: '100%' }}>
+                          <div className="row interactive" role="option" aria-selected={r.m.id === selectedId} onClick={() => {if(!useApp.getState().hasUnsavedChanges||window.confirm('Hay cambios sin guardar. ¿Descartarlos?')){useApp.getState().setUnsavedChanges(false);setDraftSnapshot(null);setSelectedId(r.m.id);}}} style={{ height: '100%' }}>
                             <span className="kind-dot" style={{ color: colorOf(r.m.kind, r.m.state) }} />
                             <div className="grow"><span className="title">{r.m.title}</span><span className="sub">{r.m.kind}{r.m.tags.length ? ` · ${r.m.tags.slice(0, 3).map(t => `#${t}`).join(' ')}` : ''}</span></div>
                             <span className="muted" style={{ fontSize: 11 }}>{relativeTime(r.m.updated_at)}</span>
@@ -177,11 +199,12 @@ export function MemoryView() {
     </div>
   );
 
-  return (
+  return (<>
+    {creating&&<NewMemoryDialog projectId={projectId} onClose={()=>setCreating(false)} onCreated={m=>{setCreating(false);setSelectedId(m.id);setDraftSnapshot(m);q.reload();}}/>}
     <Split id="memory" initial={400} min={300} max={620}
       left={left}
-      right={selected ? <MemoryDetail key={selected.id} memory={selected} onChanged={q.reload} />
+      right={selected ? <MemoryDetail key={selected.id} memory={selected} onChanged={q.reload} onDraft={setDraftSnapshot} />
         : <EmptyState icon={<List />} title="Selecciona una memoria">Revisa su contenido, procedencia e historial de revisiones.</EmptyState>}
     />
-  );
+  </>);
 }
