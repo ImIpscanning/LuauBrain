@@ -1,0 +1,11 @@
+CREATE TABLE projects(id TEXT PRIMARY KEY, root TEXT NOT NULL UNIQUE, data TEXT NOT NULL);
+CREATE TABLE memories(id TEXT PRIMARY KEY,project_id TEXT NOT NULL REFERENCES projects(id),kind TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,data TEXT NOT NULL,fingerprint TEXT NOT NULL,state TEXT NOT NULL CHECK(state IN ('active','archived')),UNIQUE(project_id,fingerprint));
+CREATE INDEX memory_project_page ON memories(project_id,state,id);
+CREATE TABLE memory_versions(memory_id TEXT NOT NULL REFERENCES memories(id) ON DELETE CASCADE,revision INTEGER NOT NULL,data TEXT NOT NULL,PRIMARY KEY(memory_id,revision));
+CREATE VIRTUAL TABLE memory_fts USING fts5(title,body,content='memories',content_rowid='rowid');
+CREATE TRIGGER memory_ai AFTER INSERT ON memories BEGIN INSERT INTO memory_fts(rowid,title,body) VALUES(new.rowid,new.title,new.body); END;
+CREATE TRIGGER memory_ad AFTER DELETE ON memories BEGIN INSERT INTO memory_fts(memory_fts,rowid,title,body) VALUES('delete',old.rowid,old.title,old.body); END;
+CREATE TRIGGER memory_au AFTER UPDATE ON memories BEGIN INSERT INTO memory_fts(memory_fts,rowid,title,body) VALUES('delete',old.rowid,old.title,old.body); INSERT INTO memory_fts(rowid,title,body) VALUES(new.rowid,new.title,new.body); END;
+CREATE TABLE audit(sequence INTEGER PRIMARY KEY,project_id TEXT NOT NULL,entity_id TEXT NOT NULL,action TEXT NOT NULL,at TEXT NOT NULL);
+CREATE TABLE code_files(project_id TEXT NOT NULL REFERENCES projects(id),path TEXT NOT NULL,hash TEXT NOT NULL,body TEXT NOT NULL,analysis TEXT NOT NULL,PRIMARY KEY(project_id,path));
+CREATE TABLE graph_edges(project_id TEXT NOT NULL REFERENCES projects(id),source TEXT NOT NULL REFERENCES memories(id) ON DELETE CASCADE,target TEXT NOT NULL REFERENCES memories(id) ON DELETE CASCADE,kind TEXT NOT NULL,provenance TEXT NOT NULL,confidence REAL NOT NULL,PRIMARY KEY(project_id,source,target,kind));

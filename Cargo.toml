@@ -1,0 +1,35 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+exclude = ["apps/desktop/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+brain-core = { path = "crates/brain-core" }
+brain-memory = { path = "crates/brain-memory" }
+brain-search = { path = "crates/brain-search" }
+brain-luau = { path = "crates/brain-luau" }
+brain-indexer = { path = "crates/brain-indexer" }
+brain-graph = { path = "crates/brain-graph" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+schemars = { version = "1", features = ["derive"] }
+uuid = { version = "1", features = ["v4"] }
+time = { version = "0.3", features = ["formatting"] }
+thiserror = "2"
+directories = "6"
+rusqlite = { version = "0.44", features = ["bundled", "backup"] }
+sha2 = "0.10"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "io-std", "signal", "time", "sync"] }
+rmcp = { version = "3.13", default-features = false, features = ["base64", "server", "macros", "schemars", "transport-io"] }
+full_moon = { version = "3.1", features = ["luau"] }
+ignore = "0.4"
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+strip = true

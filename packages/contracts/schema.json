@@ -1,0 +1,368 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Contracts",
+  "type": "object",
+  "properties": {
+    "list_request": {
+      "$ref": "#/$defs/ListRequest"
+    },
+    "memory": {
+      "$ref": "#/$defs/Memory"
+    },
+    "memory_key": {
+      "$ref": "#/$defs/MemoryKey"
+    },
+    "memory_page": {
+      "$ref": "#/$defs/Page"
+    },
+    "memory_update": {
+      "$ref": "#/$defs/MemoryUpdate"
+    },
+    "project": {
+      "$ref": "#/$defs/Project"
+    },
+    "search_page": {
+      "$ref": "#/$defs/Page2"
+    },
+    "search_request": {
+      "$ref": "#/$defs/SearchRequest"
+    },
+    "store_memory": {
+      "$ref": "#/$defs/StoreMemory"
+    }
+  },
+  "required": [
+    "project",
+    "memory",
+    "memory_key",
+    "store_memory",
+    "memory_update",
+    "memory_page",
+    "search_page",
+    "search_request",
+    "list_request"
+  ],
+  "$defs": {
+    "ListRequest": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "include_archived": {
+          "type": "boolean",
+          "default": false
+        },
+        "limit": {
+          "type": "integer",
+          "format": "uint32",
+          "default": 20,
+          "minimum": 0
+        },
+        "project_id": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "project_id"
+      ]
+    },
+    "Memory": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/MemoryKind"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "source_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "state": {
+          "$ref": "#/$defs/MemoryState"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "title": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "project_id",
+        "kind",
+        "title",
+        "body",
+        "tags",
+        "source_refs",
+        "created_at",
+        "updated_at",
+        "revision",
+        "state"
+      ]
+    },
+    "MemoryKey": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "id"
+      ]
+    },
+    "MemoryKind": {
+      "type": "string",
+      "enum": [
+        "code",
+        "snippet",
+        "function",
+        "module",
+        "architecture",
+        "decision",
+        "error",
+        "solution",
+        "preference",
+        "documentation",
+        "task",
+        "session",
+        "concept",
+        "procedure"
+      ]
+    },
+    "MemoryState": {
+      "type": "string",
+      "enum": [
+        "active",
+        "archived"
+      ]
+    },
+    "MemoryUpdate": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "id": {
+          "type": "string"
+        },
+        "memory": {
+          "$ref": "#/$defs/StoreMemory"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "expected_revision",
+        "memory"
+      ]
+    },
+    "Page": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Memory"
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "schema_version": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "items",
+        "schema_version"
+      ]
+    },
+    "Page2": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SearchHit"
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "schema_version": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "items",
+        "schema_version"
+      ]
+    },
+    "Project": {
+      "type": "object",
+      "properties": {
+        "created_at": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "root": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "root",
+        "created_at"
+      ]
+    },
+    "SearchHit": {
+      "type": "object",
+      "properties": {
+        "memory": {
+          "$ref": "#/$defs/Memory"
+        },
+        "score": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "memory",
+        "score"
+      ]
+    },
+    "SearchRequest": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MemoryKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "limit": {
+          "type": "integer",
+          "format": "uint32",
+          "default": 20,
+          "minimum": 0
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "query"
+      ]
+    },
+    "StoreMemory": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/MemoryKind"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "source_refs": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "kind",
+        "title",
+        "body"
+      ]
+    }
+  }
+}

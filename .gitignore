@@ -1,0 +1,10 @@
+/target/
+**/node_modules/
+**/dist/
+**/target/
+*.sqlite*
+*.db
+.env
+.env.*
+*.log
+/benchmark-results/

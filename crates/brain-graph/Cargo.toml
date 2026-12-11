@@ -1,0 +1,10 @@
+[package]
+name = "brain-graph"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+brain-core.workspace = true
+brain-memory.workspace = true
+serde.workspace = true
+rusqlite.workspace = true

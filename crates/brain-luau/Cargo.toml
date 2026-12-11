@@ -1,0 +1,9 @@
+[package]
+name = "brain-luau"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+brain-core.workspace = true
+full_moon.workspace = true
+serde.workspace = true
