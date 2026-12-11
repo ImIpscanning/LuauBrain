@@ -230,3 +230,24 @@ pub struct SearchHit {
     pub memory: Memory,
     pub score: f64,
 }
+/// GUI-only all-project views. MCP always uses the required-project request types above.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MemoryViewRequest {
+    pub project_id: Option<String>,
+    pub kind: Option<MemoryKind>,
+    pub state: Option<MemoryState>,
+    #[serde(default = "default_limit")]
+    pub limit: u32,
+    pub cursor: Option<String>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SearchViewRequest {
+    pub project_id: Option<String>,
+    pub query: String,
+    pub kinds: Option<Vec<MemoryKind>>,
+    #[serde(default = "default_limit")]
+    pub limit: u32,
+    pub cursor: Option<String>,
+}

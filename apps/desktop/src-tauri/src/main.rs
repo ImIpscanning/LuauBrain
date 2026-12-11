@@ -23,16 +23,30 @@ async fn add_project(db: State<'_, Database>, name: String, root: String) -> Res
     .await
 }
 #[tauri::command]
-async fn list_memories(db: State<'_, Database>, request: ListRequest) -> Result<Page<Memory>> {
-    worker(db.inner().clone(), move |db| db.list(request)).await
+async fn list_memories(
+    db: State<'_, Database>,
+    request: MemoryViewRequest,
+) -> Result<Page<Memory>> {
+    worker(db.inner().clone(), move |db| db.list_view(request)).await
 }
 #[tauri::command]
-async fn search(db: State<'_, Database>, request: SearchRequest) -> Result<Page<SearchHit>> {
-    worker(db.inner().clone(), move |db| db.search(request)).await
+async fn search(db: State<'_, Database>, request: SearchViewRequest) -> Result<Page<SearchHit>> {
+    worker(db.inner().clone(), move |db| db.search_view(request)).await
 }
 #[tauri::command]
-async fn get_memory(db: State<'_, Database>, project_id: String, id: String) -> Result<Memory> {
-    worker(db.inner().clone(), move |db| db.get(&project_id, &id)).await
+async fn get_memory(
+    db: State<'_, Database>,
+    project_id: Option<String>,
+    id: String,
+) -> Result<Memory> {
+    worker(db.inner().clone(), move |db| {
+        let project = match project_id {
+            Some(p) => p,
+            None => db.memory_project(&id)?,
+        };
+        db.get(&project, &id)
+    })
+    .await
 }
 #[tauri::command]
 async fn save_memory(
@@ -41,7 +55,10 @@ async fn save_memory(
     request: StoreMemory,
 ) -> Result<Memory> {
     let m = worker(db.inner().clone(), move |db| db.store(request)).await?;
-    let _ = app.emit("memory_changed", &m.id);
+    let _ = app.emit(
+        "memory_changed",
+        serde_json::json!({"project_id":m.project_id,"id":m.id}),
+    );
     Ok(m)
 }
 #[tauri::command]
@@ -51,7 +68,10 @@ async fn update_memory(
     request: MemoryUpdate,
 ) -> Result<Memory> {
     let m = worker(db.inner().clone(), move |db| db.update(request)).await?;
-    let _ = app.emit("memory_changed", &m.id);
+    let _ = app.emit(
+        "memory_changed",
+        serde_json::json!({"project_id":m.project_id,"id":m.id}),
+    );
     Ok(m)
 }
 #[tauri::command]
@@ -67,7 +87,10 @@ async fn archive_memory(
         db.set_archived(&project_id, &id, expected_revision, archived)
     })
     .await?;
-    let _ = app.emit("memory_changed", &m.id);
+    let _ = app.emit(
+        "memory_changed",
+        serde_json::json!({"project_id":m.project_id,"id":m.id}),
+    );
     Ok(m)
 }
 #[tauri::command]
@@ -79,11 +102,15 @@ async fn delete_memory(
     confirm: bool,
 ) -> Result<()> {
     let entity = id.clone();
+    let project = project_id.clone();
     worker(db.inner().clone(), move |db| {
         db.delete(&project_id, &id, confirm)
     })
     .await?;
-    let _ = app.emit("memory_changed", &entity);
+    let _ = app.emit(
+        "memory_changed",
+        serde_json::json!({"project_id":project,"id":entity}),
+    );
     Ok(())
 }
 #[tauri::command]
@@ -111,26 +138,57 @@ async fn code_search(
 #[tauri::command]
 async fn get_graph(
     db: State<'_, Database>,
-    project_id: String,
-    focus_id: String,
+    project_id: Option<String>,
+    focus_id: Option<String>,
     depth: u32,
     limit: u32,
 ) -> Result<brain_graph::Graph> {
-    worker(db.inner().clone(), move |db| {
-        brain_graph::query(&db, &project_id, &focus_id, depth, limit)
+    worker(db.inner().clone(), move |db| match focus_id {
+        Some(id) => {
+            let project = match project_id {
+                Some(p) => p,
+                None => db.memory_project(&id)?,
+            };
+            brain_graph::query(&db, &project, &id, depth, limit)
+        }
+        None => brain_graph::overview(&db, project_id, limit),
     })
     .await
 }
 #[tauri::command]
+async fn get_stats(db: State<'_, Database>) -> Result<serde_json::Value> {
+    worker(db.inner().clone(), |db| db.stats()).await
+}
+#[tauri::command]
+async fn get_change_token(db: State<'_, Database>) -> Result<String> {
+    worker(db.inner().clone(), |db| db.change_token()).await
+}
+#[tauri::command]
 async fn get_mcp_status() -> Result<serde_json::Value> {
     Ok(
-        serde_json::json!({"transport":"stdio","connection":"unknown","detail":"MCP runs independently; GUI does not observe Claude handshake"}),
+        serde_json::json!({"state":"unknown","executable_path":null,"registered":null,"last_activity_at":null,"tools":["memory_store","memory_search","memory_get","memory_update","memory_delete","memory_list","memory_archive","memory_history","code_search","code_index","code_dependencies","project_context","project_list","session_summary","graph_query","graph_link","error_recall","snippet_search","architecture_recall"],"evidence":"MCP runs independently over STDIO; GUI cannot observe Claude handshake","error":null}),
     )
 }
 #[tauri::command]
-async fn export_backup(db: State<'_, Database>, target: String) -> Result<()> {
+async fn export_backup(
+    db: State<'_, Database>,
+    target: Option<String>,
+) -> Result<serde_json::Value> {
     worker(db.inner().clone(), move |db| {
-        db.backup(std::path::Path::new(&target))
+        let path = match target {
+            Some(path) => std::path::PathBuf::from(path),
+            None => {
+                let dir = db
+                    .path()
+                    .parent()
+                    .ok_or_else(|| error("invalid_path", "Database has no parent"))?
+                    .join("backups");
+                std::fs::create_dir_all(&dir).map_err(internal)?;
+                dir.join(format!("{}.sqlite3", id()))
+            }
+        };
+        db.backup(&path)?;
+        Ok(serde_json::json!({"path":path}))
     })
     .await
 }
@@ -152,6 +210,8 @@ fn main() {
             index_project,
             code_search,
             get_graph,
+            get_stats,
+            get_change_token,
             get_mcp_status,
             export_backup
         ])

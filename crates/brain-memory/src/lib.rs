@@ -334,17 +334,42 @@ impl Database {
         Ok(())
     }
     pub fn list(&self, req: ListRequest) -> Result<Page<Memory>> {
-        self.project(&req.project_id)?;
+        self.list_view(MemoryViewRequest {
+            project_id: Some(req.project_id),
+            kind: None,
+            state: if req.include_archived {
+                None
+            } else {
+                Some(MemoryState::Active)
+            },
+            limit: req.limit,
+            cursor: req.cursor,
+        })
+    }
+    pub fn list_view(&self, req: MemoryViewRequest) -> Result<Page<Memory>> {
+        if let Some(project) = &req.project_id {
+            self.project(project)?;
+        }
         limit(req.limit)?;
         let cursor = req.cursor.unwrap_or_default();
         if !cursor.is_empty() {
             validate_id(&cursor)?;
         }
         let c = self.connect()?;
-        let mut s=c.prepare("SELECT data FROM memories WHERE project_id=?1 AND id>?2 AND (?3 OR state='active') ORDER BY id LIMIT ?4").map_err(internal)?;
+        let mut s=c.prepare("SELECT data FROM memories WHERE (?1 IS NULL OR project_id=?1) AND id>?2 AND (?3 IS NULL OR state=?3) AND (?5 IS NULL OR kind=?5) ORDER BY id LIMIT ?4").map_err(internal)?;
         let mut items: Vec<Memory> = s
             .query_map(
-                params![req.project_id, cursor, req.include_archived, req.limit + 1],
+                params![
+                    req.project_id,
+                    cursor,
+                    req.state.map(|s| if s == MemoryState::Active {
+                        "active"
+                    } else {
+                        "archived"
+                    }),
+                    req.limit + 1,
+                    req.kind.as_ref().map(encode).transpose()?
+                ],
                 |r| r.get::<_, String>(0),
             )
             .map_err(internal)?
@@ -363,7 +388,18 @@ impl Database {
         })
     }
     pub fn search(&self, req: SearchRequest) -> Result<Page<SearchHit>> {
-        self.project(&req.project_id)?;
+        self.search_view(SearchViewRequest {
+            project_id: Some(req.project_id),
+            query: req.query,
+            kinds: req.kind.map(|kind| vec![kind]),
+            limit: req.limit,
+            cursor: req.cursor,
+        })
+    }
+    pub fn search_view(&self, req: SearchViewRequest) -> Result<Page<SearchHit>> {
+        if let Some(project) = &req.project_id {
+            self.project(project)?;
+        }
         limit(req.limit)?;
         if req.query.trim().is_empty() || req.query.len() > 512 {
             return Err(error("invalid_query", "Query must contain 1..512 bytes"));
@@ -385,8 +421,15 @@ impl Database {
             .collect();
         let query = terms.join(" AND ");
         let c = self.connect()?;
-        let mut s=c.prepare("SELECT m.data,bm25(memory_fts) FROM memory_fts JOIN memories m ON m.rowid=memory_fts.rowid WHERE memory_fts MATCH ?1 AND m.project_id=?2 AND m.state='active' AND (?3 IS NULL OR m.kind=?3) ORDER BY bm25(memory_fts),m.id LIMIT ?4 OFFSET ?5").map_err(internal)?;
-        let kind = req.kind.as_ref().map(encode).transpose()?;
+        let mut s=c.prepare("SELECT m.data,bm25(memory_fts) FROM memory_fts JOIN memories m ON m.rowid=memory_fts.rowid WHERE memory_fts MATCH ?1 AND (?2 IS NULL OR m.project_id=?2) AND m.state='active' AND (?3 IS NULL OR json_extract(m.kind,'$') IN (SELECT value FROM json_each(?3))) ORDER BY bm25(memory_fts),m.id LIMIT ?4 OFFSET ?5").map_err(internal)?;
+        if req
+            .kinds
+            .as_ref()
+            .is_some_and(|k| k.is_empty() || k.len() > 16)
+        {
+            return Err(error("invalid_input", "Expected 1..16 search kinds"));
+        }
+        let kind = req.kinds.as_ref().map(encode).transpose()?;
         let mut items: Vec<SearchHit> = s
             .query_map(
                 params![query, req.project_id, kind, req.limit + 1, offset],
@@ -412,6 +455,54 @@ impl Database {
             next_cursor,
             schema_version: SCHEMA_VERSION,
         })
+    }
+    pub fn memory_project(&self, id: &str) -> Result<String> {
+        validate_id(id)?;
+        self.connect()?
+            .query_row("SELECT project_id FROM memories WHERE id=?1", [id], |r| {
+                r.get(0)
+            })
+            .optional()
+            .map_err(internal)?
+            .ok_or_else(|| error("not_found", "Memory not found"))
+    }
+    pub fn stats(&self) -> Result<serde_json::Value> {
+        let c = self.connect()?;
+        let projects: i64 = c
+            .query_row("SELECT count(*) FROM projects", [], |r| r.get(0))
+            .map_err(internal)?;
+        let files: i64 = c
+            .query_row(
+                "SELECT count(*) FROM code_files WHERE path LIKE '%.lua' OR path LIKE '%.luau'",
+                [],
+                |r| r.get(0),
+            )
+            .map_err(internal)?;
+        let memories: i64 = c
+            .query_row("SELECT count(*) FROM memories", [], |r| r.get(0))
+            .map_err(internal)?;
+        let symbols: i64 = c
+            .query_row(
+                "SELECT coalesce(sum(json_array_length(analysis,'$.symbols')),0) FROM code_files",
+                [],
+                |r| r.get(0),
+            )
+            .map_err(internal)?;
+        let solutions: i64 = c
+            .query_row(
+                "SELECT count(*) FROM memories WHERE kind=?1",
+                [encode(&MemoryKind::Solution)?],
+                |r| r.get(0),
+            )
+            .map_err(internal)?;
+        let bytes = self.path.metadata().map_or(0, |m| m.len())
+            + std::fs::metadata(format!("{}-wal", self.path.display())).map_or(0, |m| m.len());
+        Ok(
+            serde_json::json!({"projects":projects,"luau_files":files,"memories":memories,"symbols":symbols,"solutions":solutions,"storage_bytes":bytes}),
+        )
+    }
+    pub fn change_token(&self) -> Result<String> {
+        self.connect()?.query_row("SELECT (SELECT coalesce(max(sequence),0) FROM audit)||':'||(SELECT count(*) FROM projects)||':'||(SELECT count(*) FROM code_files)",[],|r|r.get(0)).map_err(internal)
     }
     pub fn history(&self, project: &str, id: &str) -> Result<Vec<Memory>> {
         self.get(project, id)?;

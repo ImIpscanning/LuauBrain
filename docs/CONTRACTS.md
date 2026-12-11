@@ -1,6 +1,6 @@
 # LuauBrain contracts v1
 
-Proposal published in issue #1; implementation is on `feat/codex-core`. Claude has not yet reviewed or accepted it. Coordinate changes through that issue and a PR. No frontend branch existed at inspection.
+Proposal published in issue #1; implementation is on `feat/codex-core`. Claude has not yet reviewed or accepted it. Coordinate changes through that issue and a PR. No frontend branch existed at initial inspection. Later, 6ed5bdc appeared on feat/claude-frontend and was integrated; see issue #3.
 
 ## Authoritative DTOs
 
@@ -16,20 +16,24 @@ Limits: title 1..256 bytes; body <=65536 bytes; <=32 tags each <=64 bytes; <=32 
 | --- | --- | --- |
 | `list_projects` | `{}` | `Project[]`, first 100 |
 | `add_project` | `{name,root}` | Project; explicit authorization in UI |
-| `list_memories` | `{request:ListRequest}` | `Page<Memory>` |
-| `search` | `{request:SearchRequest}` | `Page<SearchHit>` |
-| `get_memory` | `{projectId,id}` | Memory |
+| `list_memories` | `{request:MemoryViewRequest}` | `Page<Memory>` |
+| `search` | `{request:SearchViewRequest}` | `Page<SearchHit>` |
+| `get_memory` | `{projectId?:string|null,id}` | Memory |
 | `save_memory` | `{request:StoreMemory}` | Memory |
 | `update_memory` | `{request:MemoryUpdate}` | Memory |
 | `archive_memory` | `{projectId,id,expectedRevision,archived}` | Memory |
 | `delete_memory` | `{projectId,id,confirm}` | unit; confirm=true required |
 | `index_project` | `{projectId}` | IndexReport |
 | `code_search` | `{projectId,query,limit}` | CodeHit[] |
-| `get_graph` | `{projectId,focusId,depth,limit}` | Graph |
+| `get_graph` | `{projectId?:string|null,focusId?:string|null,depth,limit}` | Graph |
 | `get_mcp_status` | `{}` | transport=stdio, connection=unknown |
-| `export_backup` | `{target}` | unit; new absolute destination only |
+| `export_backup` | `{target?:string|null}` | `{path}`; omitted target creates a new UUID backup under data/backups |
+| `get_stats` | `{}` | measured DB counts and DB/WAL bytes |
+| `get_change_token` | `{}` | audit/project/code-count token for cross-process refresh |
 
-Errors are `{code,message}`. GUI mutations emit `memory_changed` with an ID. MCP changes are observed by 5-second list polling; no cross-process event bus exists. Polling never overwrites the open draft. No project-file-save, LSP, diagnostics, index_progress or project_changed API is promised yet.
+GUI view requests have optional project_id (null means all authorized projects); MemoryViewRequest accepts optional kind/state and SearchViewRequest accepts optional kinds (1..16). MCP requests still require a project. Tauri get_graph without focus returns a bounded overview; optional project filters it. The TS adapter adds graph weight from degree and translates nested search results into display hits. Canonical memory kinds are used, with bug/todo/note aliases only in the adapter.
+
+Errors are `{code,message}`; the adapter translates revision_conflict into UI conflict. GUI mutations emit `memory_changed` with `{project_id,id}`. MCP memory changes are observed through a 5-second change-token poll; no cross-process event bus exists. Open draft revisions are retained across updates; stale saves conflict. Lists paginate at 100. The GUI overview may explicitly span authorized projects; MCP never implicitly widens its project scope. The MCP status object uses the documented frontend shape with state=unknown and no invented handshake evidence. No project-file-save, LSP, diagnostics, index_progress or project_changed API is promised yet.
 
 ## Implemented MCP tools (19)
 

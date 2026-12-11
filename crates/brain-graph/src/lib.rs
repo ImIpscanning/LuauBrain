@@ -24,6 +24,55 @@ pub struct Graph {
     pub edges: Vec<Edge>,
     pub truncated: bool,
 }
+/// GUI overview only; MCP graph queries retain a mandatory project and focus.
+pub fn overview(db: &Database, project: Option<String>, max: u32) -> Result<Graph> {
+    let page = db.list_view(MemoryViewRequest {
+        project_id: project,
+        kind: None,
+        state: Some(MemoryState::Active),
+        limit: max,
+        cursor: None,
+    })?;
+    let truncated = page.next_cursor.is_some();
+    let nodes: Vec<_> = page
+        .items
+        .into_iter()
+        .map(|m| Node {
+            id: m.id,
+            project_id: m.project_id,
+            kind: m.kind,
+            label: m.title,
+        })
+        .collect();
+    let ids: HashSet<_> = nodes.iter().map(|n| n.id.as_str()).collect();
+    let c = db.connect()?;
+    let mut edges = Vec::new();
+    for node in &nodes {
+        let mut s=c.prepare("SELECT source,target,kind,provenance,confidence FROM graph_edges WHERE project_id=?1 AND source=?2 ORDER BY target,kind LIMIT 300").map_err(internal)?;
+        for edge in s
+            .query_map(params![node.project_id, node.id], |r| {
+                Ok(Edge {
+                    source: r.get(0)?,
+                    target: r.get(1)?,
+                    kind: r.get(2)?,
+                    provenance: r.get(3)?,
+                    confidence: r.get(4)?,
+                })
+            })
+            .map_err(internal)?
+        {
+            let edge = edge.map_err(internal)?;
+            if ids.contains(edge.target.as_str()) && edges.len() < 300 {
+                edges.push(edge);
+            }
+        }
+    }
+    Ok(Graph {
+        nodes,
+        edges,
+        truncated,
+    })
+}
 pub fn link(db: &Database, project: &str, source: &str, target: &str, kind: &str) -> Result<()> {
     db.get(project, source)?;
     db.get(project, target)?;

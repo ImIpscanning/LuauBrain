@@ -160,3 +160,47 @@ fn bounded_pagination_validation_and_fts_literals() {
     secret.body = "ghp_TEST_NOT_REAL".into();
     assert_eq!(db.store(secret).unwrap_err().code, "sensitive_content");
 }
+#[test]
+fn gui_all_project_views_filters_stats_and_change_token() {
+    let (_tmp, db, a, b) = setup();
+    let token = db.change_token().unwrap();
+    let m = db.store(input(&a.id, "Choice A")).unwrap();
+    let mut record = input(&b.id, "Choice B");
+    record.kind = MemoryKind::Solution;
+    db.store(record).unwrap();
+    assert_ne!(token, db.change_token().unwrap());
+    let page = db
+        .list_view(MemoryViewRequest {
+            project_id: None,
+            kind: Some(MemoryKind::Solution),
+            state: Some(MemoryState::Active),
+            limit: 20,
+            cursor: None,
+        })
+        .unwrap();
+    assert_eq!(page.items.len(), 1);
+    assert_eq!(page.items[0].project_id, b.id);
+    let result = db
+        .search_view(SearchViewRequest {
+            project_id: None,
+            query: "SQLite".into(),
+            kinds: Some(vec![MemoryKind::Decision, MemoryKind::Solution]),
+            limit: 20,
+            cursor: None,
+        })
+        .unwrap();
+    assert_eq!(result.items.len(), 2);
+    let scoped = db
+        .search(SearchRequest {
+            project_id: a.id.clone(),
+            query: "SQLite".into(),
+            kind: Some(MemoryKind::Solution),
+            limit: 20,
+            cursor: None,
+        })
+        .unwrap();
+    assert!(scoped.items.is_empty());
+    assert_eq!(db.memory_project(&m.id).unwrap(), a.id);
+    assert_eq!(db.stats().unwrap()["memories"], 2);
+    assert_eq!(db.stats().unwrap()["solutions"], 1);
+}

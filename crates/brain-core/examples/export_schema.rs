@@ -12,6 +12,8 @@ struct Contracts {
     search_page: Page<SearchHit>,
     search_request: SearchRequest,
     list_request: ListRequest,
+    memory_view_request: MemoryViewRequest,
+    search_view_request: SearchViewRequest,
 }
 fn main() {
     println!(

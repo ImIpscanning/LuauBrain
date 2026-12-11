@@ -7,8 +7,8 @@ export function Editor({value,onChange,readOnly=false}:{value:string;onChange:(t
   useEffect(()=>{change.current=onChange;},[onChange]);
   useEffect(()=>{
     if(!host.current)return;
-    const model=monaco.editor.createModel(value,'plaintext');
-    const instance=monaco.editor.create(host.current,{model,theme:'vs-dark',automaticLayout:true,minimap:{enabled:false},fontSize:14,wordWrap:'on',readOnly,ariaLabel:'Contenido de la memoria',scrollBeyondLastLine:false});
+    const model=monaco.editor.createModel('','plaintext');
+    const instance=monaco.editor.create(host.current,{model,theme:'vs-dark',automaticLayout:true,minimap:{enabled:false},fontSize:14,wordWrap:'on',readOnly:false,ariaLabel:'Contenido de la memoria',scrollBeyondLastLine:false});
     editor.current=instance;
     const listener=instance.onDidChangeModelContent(()=>{if(!syncing.current)change.current(instance.getValue());});
     return ()=>{listener.dispose();instance.dispose();model.dispose();editor.current=undefined;};

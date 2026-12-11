@@ -1,8 +1,8 @@
 # LuauBrain
 
-Local Rust memory and Luau indexing for Claude Code, with an initial Tauri 2/React workbench and original MIT Black Hole renderer. **Development preview, not production-ready.** No Electron, Node memory server, VPS, paid embeddings or remote database.
+Local Rust memory and Luau indexing for Claude Code, with the integrated Claude Tauri 2/React shell and original MIT Black Hole renderer. **Development preview, not production-ready.** No Electron, Node memory server, VPS, paid embeddings or remote database.
 
-Implemented: SQLite WAL/FTS5, persistent project memories, dedupe, optimistic updates/history, archive/restore/delete, backup/recovery, 19 typed MCP tools, CLI, incremental Luau indexer, optional watcher, bounded explicit memory graph and generated Rust→TypeScript contracts. MCP works with the GUI closed. The initial Monaco editor edits memory text; project-file editing, Luau LSP, Rojo resolution and final UX remain pending.
+Implemented: SQLite WAL/FTS5, persistent project memories, dedupe, optimistic updates/history, archive/restore/delete, backup/recovery, 19 typed MCP tools, CLI, incremental Luau indexer, optional watcher, bounded explicit memory graph and generated Rust→TypeScript contracts. MCP works with the GUI closed. The integrated Monaco editor edits memory text; project-file editing, Luau LSP, Rojo resolution and final UX remain pending.
 
 ## Build core
 
@@ -64,5 +64,5 @@ Destinations must be new absolute paths. Stop processes and select the recovery 
 ## Engineering
 
 - [Contracts](docs/CONTRACTS.md), [architecture](docs/ARCHITECTURE.md), [Claude handoff](docs/CLAUDE_HANDOFF.md), [status](docs/STATUS.md), [measurements](docs/BENCHMARKS.md).
-- Codex implements/reviews backend and integration; Claude leads remaining frontend/UX. Use branches/PRs, never force-push or automatically overwrite main.
+- Codex implements/reviews backend and integration; Claude frontend at 6ed5bdc is preserved in the integration PR and Claude leads remaining frontend/UX. Use branches/PRs, never force-push or automatically overwrite main.
 - Extracted MIT renderer: `vendor/second-brain-black-hole-0.1.3/second-brain-black-hole-0.1.3/`. Original williamwasen attribution/license is preserved; see [notices](THIRD_PARTY_NOTICES.md).

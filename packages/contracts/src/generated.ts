@@ -23,9 +23,11 @@ export interface Contracts {
   memory_key: MemoryKey;
   memory_page: Page;
   memory_update: MemoryUpdate;
+  memory_view_request: MemoryViewRequest;
   project: Project;
   search_page: Page2;
   search_request: SearchRequest;
+  search_view_request: SearchViewRequest;
   store_memory: StoreMemory;
 }
 export interface ListRequest {
@@ -69,6 +71,16 @@ export interface StoreMemory {
   tags?: string[];
   title: string;
 }
+/**
+ * GUI-only all-project views. MCP always uses the required-project request types above.
+ */
+export interface MemoryViewRequest {
+  cursor?: string | null;
+  kind?: MemoryKind | null;
+  limit?: number;
+  project_id?: string | null;
+  state?: MemoryState | null;
+}
 export interface Project {
   created_at: string;
   id: string;
@@ -89,5 +101,12 @@ export interface SearchRequest {
   kind?: MemoryKind | null;
   limit?: number;
   project_id: string;
+  query: string;
+}
+export interface SearchViewRequest {
+  cursor?: string | null;
+  kinds?: MemoryKind[] | null;
+  limit?: number;
+  project_id?: string | null;
   query: string;
 }

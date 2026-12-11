@@ -18,6 +18,9 @@
     "memory_update": {
       "$ref": "#/$defs/MemoryUpdate"
     },
+    "memory_view_request": {
+      "$ref": "#/$defs/MemoryViewRequest"
+    },
     "project": {
       "$ref": "#/$defs/Project"
     },
@@ -26,6 +29,9 @@
     },
     "search_request": {
       "$ref": "#/$defs/SearchRequest"
+    },
+    "search_view_request": {
+      "$ref": "#/$defs/SearchViewRequest"
     },
     "store_memory": {
       "$ref": "#/$defs/StoreMemory"
@@ -40,7 +46,9 @@
     "memory_page",
     "search_page",
     "search_request",
-    "list_request"
+    "list_request",
+    "memory_view_request",
+    "search_view_request"
   ],
   "$defs": {
     "ListRequest": {
@@ -195,6 +203,51 @@
         "memory"
       ]
     },
+    "MemoryViewRequest": {
+      "description": "GUI-only all-project views. MCP always uses the required-project request types above.",
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MemoryKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limit": {
+          "type": "integer",
+          "format": "uint32",
+          "default": 20,
+          "minimum": 0
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MemoryState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
     "Page": {
       "type": "object",
       "properties": {
@@ -323,6 +376,45 @@
       "additionalProperties": false,
       "required": [
         "project_id",
+        "query"
+      ]
+    },
+    "SearchViewRequest": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kinds": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/MemoryKind"
+          }
+        },
+        "limit": {
+          "type": "integer",
+          "format": "uint32",
+          "default": 20,
+          "minimum": 0
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
         "query"
       ]
     },
