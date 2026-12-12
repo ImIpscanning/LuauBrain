@@ -1,6 +1,6 @@
 // Home: the prototype's #home-panel (search, KPIs with one hue per meaning, bar-list cards, recent feeds),
 // filled with LuauBrain data from the Rust core. Counts that the core does not report yet show "—".
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { isNotImplemented } from '../api/backend';
 import type { Project } from '../api/contracts';
 import { Badge, ErrorState } from '../components/ui';
@@ -18,6 +18,25 @@ export function IndexBadge({ project }: { project: Project }) {
   if (project.index_state === 'ready') return <Badge tone="ok" dot>Indexado</Badge>;
   if (project.index_state === 'error') return <Badge tone="danger" dot>Error</Badge>;
   return <Badge dot>{project.index_state === 'pending' ? 'Pendiente' : project.index_state}</Badge>;
+}
+
+// Prototype countUpNumber: ease-out cubic over 900 ms, skipped with reduced motion.
+function CountUp({ value }: { value: number }) {
+  const el = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const node = el.current;
+    if (!node || document.documentElement.dataset.motion === 'reduce') return;
+    const start = performance.now();
+    let id = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 900);
+      node.textContent = Math.round(value * (1 - (1 - t) ** 3)).toLocaleString();
+      if (t < 1) id = requestAnimationFrame(step);
+    };
+    id = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(id);
+  }, [value]);
+  return <b ref={el}>{value.toLocaleString()}</b>;
 }
 
 type Bar = { key: string; name: string; value: number; onClick(): void };
@@ -104,7 +123,7 @@ export function Dashboard() {
       <div className="kpis" style={{ marginTop: 20 }}>
         {kpis.map((k, i) => (
           <div key={k.label} className="kpi" style={{ '--kpi': k.color, '--i': i } as CSSProperties}>
-            <b className={k.value === null ? 'na' : undefined}>{k.value ?? '—'}</b>
+            {typeof k.value === 'number' ? <CountUp value={k.value} /> : <b className={k.value === null ? 'na' : undefined}>{k.value ?? '—'}</b>}
             <span>{k.label}</span>
             {k.sub && <small>{k.sub}</small>}
           </div>

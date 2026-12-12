@@ -44,6 +44,12 @@ button, select, input, textarea, a { font: inherit; color: inherit; }
 /* ---------- full-screen map ---------- */
 .app { position: fixed; inset: 0; }
 .stage { position: absolute; inset: 0; z-index: 0; }
+/* Prototype: the stage is wider on the left and slides so the selected node clears the reading panel. */
+:root { --reading-shift: 245px; }
+.stage { left: calc(-2 * var(--reading-shift)); transform: translateX(var(--reading-shift)); transition: transform 1.1s cubic-bezier(.45, 0, .2, 1); }
+.stage.reading { transform: none; }
+@media (max-width: 900px) { :root { --reading-shift: 0px; } }
+:root[data-motion="reduce"] .stage { transition: none; }
 .bh-canvas, .graph2d { position: absolute; inset: 0; width: 100%; height: 100%; }
 .graph2d { display: block; background: radial-gradient(circle at 50% 50%, #0c0c0e, #030303 70%); }
 .stage-empty { position: absolute; inset: 0; display: grid; place-items: center; }

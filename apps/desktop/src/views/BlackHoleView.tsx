@@ -50,7 +50,8 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
 
   const selected: number | null = selectedId === null ? null : adapted?.indexById.get(selectedId) ?? null;
   const use3D = webgl2 && !engineError && settings.graphMode !== '2d';
-  const motion = !prefersReducedMotion(settings.motion) && !paused;
+  // Pausing spin under a sheet saves the GPU from re-blurring a moving map every frame.
+  const motion = !prefersReducedMotion(settings.motion) && !paused && !overlayOpen;
 
   useEffect(() => { engine.current?.select(selected); }, [selected]);
   useEffect(() => { engine.current?.setOverlayOpen(overlayOpen); }, [overlayOpen, adapted]);
@@ -59,7 +60,7 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
     document.addEventListener('fullscreenchange', onChange);
     // "/" anywhere opens the node search, like the prototype.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== '/' || (e.target as HTMLElement).matches('input, textarea, select')) return;
+      if (e.key !== '/' || (e.target as HTMLElement).matches?.('input, textarea, select')) return;
       e.preventDefault();
       setPanel(true);
       requestAnimationFrame(() => search.current?.focus());
@@ -114,7 +115,7 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
         quality={settings.quality}
         maxFps={settings.maxFps}
         motion={motion}
-        label={`Mapa 3D de conocimiento: ${adapted.source.length} nodos. Arrastra para rotar, rueda para hacer zoom.`}
+        label="Mapa 3D de conocimiento. Arrastra para rotar, rueda para hacer zoom."
         onSelect={pick}
         onFps={setFps}
         onError={setEngineError}
@@ -126,7 +127,7 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
 
   return (
     <>
-      <section className="stage" aria-label="Universo de conocimiento">{map}</section>
+      <section className={`stage${node && panelOpen && !overlayOpen ? ' reading' : ''}`} aria-label="Universo de conocimiento">{map}</section>
 
       {hasNodes && !overlayOpen && (
         <div className="map-controls" role="toolbar" aria-label="Controles del mapa">

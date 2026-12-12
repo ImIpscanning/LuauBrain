@@ -85,7 +85,7 @@ export function Shell() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !useApp.getState().paletteOpen && useApp.getState().view !== 'blackhole'
-        && !(e.target as HTMLElement).closest('.overlay')) { go('blackhole'); return; }
+        && !(e.target as HTMLElement).closest?.('.overlay')) { go('blackhole'); return; }
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const k = e.key.toLowerCase();
       if (k === 'k') { setPalette(!useApp.getState().paletteOpen); e.preventDefault(); }
