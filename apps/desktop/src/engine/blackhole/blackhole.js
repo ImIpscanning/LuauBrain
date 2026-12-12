@@ -213,7 +213,7 @@ export function createBlackHole(container, graph, options = {}) {
   function seeded(seed) { return randomSource(Math.floor(hash(seed) * 4294967296)); }
   function ideaWorldPosition(n, time = glowTime) {
     const base = pageBase(ideas[n].page, time), o = ideaOffsets[n];
-    return spinPos(base.map((v,axis) => v + o[axis] + .003*Math.sin(time*(.21+axis*.05)+n*1.3+axis)));
+    return spinPos(base.map((v,axis) => v + o[axis] + .009*Math.sin(time*(.35+axis*.07)+n*1.3+axis)));
   }
   // Comets: bright heads with long fading tails on wide orbits outside the groups.
   const comets = Array.from({length: 13}, (_, j) => {
@@ -815,7 +815,7 @@ export function createBlackHole(container, graph, options = {}) {
       if (lastTick === null) lastTick = now;
       const step = Math.max(0, Math.min(0.1, (now - lastTick) / 1000));
       glowTime += step;
-      if (!region && selected === null && !drag && !cameraMove && !overlayOpen) spin += step * .035;
+      if (!region && selected === null && !drag && !cameraMove && !overlayOpen) spin += step * .06;
       lastTick = now;
       // One frame rebuilds moving page positions, hit targets, connection
       // endpoints, sky, and plasma with the same time value.

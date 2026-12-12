@@ -15,6 +15,7 @@ LuauBrain changes:
   hovered/selected star stays white.
 - `blackhole.js`: `options.quality` (`high` original, `medium` without the WebGL sky and with the lens surface at
   1x DPR, `low` like medium with the lens at 0.7x DPR and fewer light beads) and `options.maxFps` (frame cap).
+- LuauBrain: idle spin raised from 0.035 to 0.06 rad/s and node drift from 0.003 to 0.009 for a livelier map.
 - `lensing.js`: reads `scene.lensDprCap` instead of the fixed 1.5 DPR cap.
 - `blackhole.js`: region hub counts say "nodos" (Spanish UI) instead of "pages".
 - Attribution headers added to each file.

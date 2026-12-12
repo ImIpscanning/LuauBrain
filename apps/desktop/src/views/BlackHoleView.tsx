@@ -24,7 +24,7 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
   const setPanel = useApp(s => s.setInspector);
   const setFps = useApp(s => s.setFps);
   const settings = useSettings();
-  const [groupBy, setGroupBy] = useState<GroupBy>('project');
+  const [groupBy, setGroupBy] = useState<GroupBy>('family');
   const [families, setFamilies] = useState<Set<NodeFamily>>(() => new Set(FAMILIES));
   const [selectedId, setSelectedId] = useState<string | null>(focusId);
   const [prevFocus, setPrevFocus] = useState(focusId);
