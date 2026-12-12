@@ -316,3 +316,36 @@ impl BrainServer {
         .await
     }
 }
+
+/// STDIO entry shared by `luaubrain-mcp` and `LuauBrain.exe --mcp`.
+pub async fn run_stdio(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
+    use rmcp::{ServiceExt, transport::stdio};
+    if args == ["--help"] {
+        eprintln!(
+            "luaubrain-mcp [--project UUID]\nSTDIO only. Data: LUAUBRAIN_DATA_DIR or canonical user data directory."
+        );
+        return Ok(());
+    }
+    let scope = match args.as_slice() {
+        [] => None,
+        [flag, id] if flag == "--project" => {
+            brain_core::validate_id(id)?;
+            Some(id.clone())
+        }
+        _ => {
+            return Err(brain_core::error(
+                "invalid_arguments",
+                "Expected --project UUID or no arguments",
+            )
+            .into());
+        }
+    };
+    let db = brain_memory::Database::open(brain_core::data_path()?)?;
+    if let Some(p) = &scope {
+        db.project(p)?;
+    }
+    eprintln!("LuauBrain MCP starting (local STDIO; no network listener)");
+    let server = BrainServer::new(db, scope).serve(stdio()).await?;
+    server.waiting().await?;
+    Ok(())
+}

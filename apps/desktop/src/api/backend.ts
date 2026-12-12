@@ -1,7 +1,6 @@
 // The only door between the UI and the Rust core. Views never call `invoke` directly.
 import type {
-  FileContent, Graph, Id, IndexProgress, McpStatus, Memory, MemoryKind, Page, Project, SearchHit, Stats,
-} from './contracts';
+  FileContent, Graph, Id, IndexProgress, McpStatus, Memory, MemoryKind, Page, Project, SearchHit, Stats, McpClient, McpServerEntry } from './contracts';
 
 export type BackendErrorCode =
   | 'backend_unavailable' // not running inside Tauri and no dev fixtures
@@ -53,6 +52,11 @@ export interface Backend {
   readProjectFile(projectId: Id, relativePath: string): Promise<FileContent>;
   saveProjectFile(projectId: Id, relativePath: string, content: string, expectedHash: string): Promise<FileContent>;
   getMcpStatus(): Promise<McpStatus>;
+  listMcpClients(): Promise<McpClient[]>;
+  setMcpServer(client: McpClient['id'], name: string, server: McpServerEntry): Promise<void>;
+  removeMcpServer(client: McpClient['id'], name: string): Promise<void>;
+  /** Registers this LuauBrain.exe (--mcp) in the client's config. */
+  connectLuauBrain(client: McpClient['id']): Promise<void>;
   /** PROPOSED */
   getStats(): Promise<Stats>;
   exportBackup(): Promise<{ path: string }>;

@@ -2,6 +2,7 @@
 use brain_core::*;
 use brain_memory::Database;
 use tauri::{Emitter, State};
+mod mcp_clients;
 
 async fn worker<T: Send + 'static>(
     db: Database,
@@ -165,8 +166,10 @@ async fn get_change_token(db: State<'_, Database>) -> Result<String> {
 }
 #[tauri::command]
 async fn get_mcp_status() -> Result<serde_json::Value> {
+    let exe = std::env::current_exe().ok().map(|p| p.display().to_string());
+    let registered = mcp_clients::luaubrain_registered();
     Ok(
-        serde_json::json!({"state":"unknown","executable_path":null,"registered":null,"last_activity_at":null,"tools":["memory_store","memory_search","memory_get","memory_update","memory_delete","memory_list","memory_archive","memory_history","code_search","code_index","code_dependencies","project_context","project_list","session_summary","graph_query","graph_link","error_recall","snippet_search","architecture_recall"],"evidence":"MCP runs independently over STDIO; GUI cannot observe Claude handshake","error":null}),
+        serde_json::json!({"state": if registered == Some(true) {"registered"} else {"unknown"},"executable_path":exe,"registered":registered,"last_activity_at":null,"tools":["memory_store","memory_search","memory_get","memory_update","memory_delete","memory_list","memory_archive","memory_history","code_search","code_index","code_dependencies","project_context","project_list","session_summary","graph_query","graph_link","error_recall","snippet_search","architecture_recall"],"evidence":"MCP runs as LuauBrain.exe --mcp over STDIO; registration read from Claude Desktop/Code config; GUI cannot observe the handshake","error":null}),
     )
 }
 #[tauri::command]
@@ -193,6 +196,18 @@ async fn export_backup(
     .await
 }
 fn main() {
+    // `LuauBrain.exe --mcp [--project UUID]` is the same local MCP server as luaubrain-mcp.exe (STDIO, no window).
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "--mcp") {
+        let code = tokio::runtime::Runtime::new()
+            .map_err(|e| e.to_string())
+            .and_then(|rt| rt.block_on(brain_mcp::run_stdio(args[1..].to_vec())).map_err(|e| e.to_string()));
+        if let Err(e) = code {
+            eprintln!("LuauBrain MCP error: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let db = Database::open(data_path().expect("User data directory"))
         .expect("Open local memory database");
     tauri::Builder::default()
@@ -213,7 +228,11 @@ fn main() {
             get_stats,
             get_change_token,
             get_mcp_status,
-            export_backup
+            export_backup,
+            mcp_clients::list_mcp_clients,
+            mcp_clients::set_mcp_server,
+            mcp_clients::remove_mcp_server,
+            mcp_clients::connect_luaubrain
         ])
         .run(tauri::generate_context!())
         .expect("Run LuauBrain");

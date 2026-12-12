@@ -1,5 +1,7 @@
-import { Check, Copy, Plug, RefreshCw, Wrench } from 'lucide-react';
+import { Link2, Plug, Plus, RefreshCw, Trash2, Wrench } from 'lucide-react';
 import { useState } from 'react';
+import type { McpClient } from '../api/contracts';
+import { useApp } from '../state/app';
 import type { McpState, McpStatus } from '../api/contracts';
 import { Badge, EmptyState, ErrorState, Skeleton } from '../components/ui';
 import { relativeTime, useQuery } from '../lib/useQuery';
@@ -22,16 +24,70 @@ export function McpBadge({ state }: { state: McpStatus['state'] }) {
   return <Badge tone={l.tone} dot>{l.label}</Badge>;
 }
 
-function CopyBlock({ text }: { text: string }) {
-  const [done, setDone] = useState(false);
+/** Claude Desktop / Claude Code configs on this PC: connect LuauBrain and manage other MCP servers. */
+function McpClients({ onChange }: { onChange(): void }) {
+  const backend = useApp(st => st.backend);
+  const q = useQuery(b => b.listMcpClients(), []);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [draft, setDraft] = useState({ client: 'claude_desktop' as McpClient['id'], name: '', command: '', args: '' });
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true); setError(null);
+    try { await fn(); q.reload(); onChange(); } catch (e) { setError(e); } finally { setBusy(false); }
+  };
+  if (q.status === 'error' && !q.data) return <div className="card"><ErrorState error={q.error} onRetry={q.reload} what="los clientes MCP" /></div>;
+  if (!q.data) return <div className="card"><Skeleton /></div>;
+  const add = () => run(() => backend!.setMcpServer(draft.client, draft.name.trim(), {
+    command: draft.command.trim(), args: draft.args.split('\n').map(a => a.trim()).filter(Boolean),
+  }).then(() => setDraft(d => ({ ...d, name: '', command: '', args: '' }))));
   return (
-    <div className="codeblock">
-      <code>{text}</code>
-      <button className="btn btn-ghost btn-sm icon-btn" aria-label="Copiar" title="Copiar"
-        onClick={async () => { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); }}>
-        {done ? <Check /> : <Copy />}
-      </button>
-    </div>
+    <>
+      {q.data.map(c => {
+        const names = Object.keys(c.servers);
+        const connected = names.includes('luaubrain');
+        return (
+          <div key={c.id} className="card">
+            <div className="card-head">
+              <h3>{c.label}</h3><div style={{ flex: 1 }} />
+              {connected ? <Badge tone="info" dot>LuauBrain registrado</Badge> : <Badge dot>No registrado</Badge>}
+            </div>
+            <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <p className="muted mono" style={{ margin: 0, fontSize: 12 }}>{c.config_path}{c.exists ? '' : ' (se creará)'}</p>
+              {c.error ? <p style={{ margin: 0, color: 'var(--danger)' }}>{c.error}</p> : (
+                <div><button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => backend!.connectLuauBrain(c.id))}>
+                  <Link2 />{connected ? 'Actualizar LuauBrain' : 'Conectar LuauBrain'}</button></div>
+              )}
+              {names.length > 0 && (
+                <div className="list">{Object.entries(c.servers).map(([n, srv]) => (
+                  <div key={n} className="row">
+                    <span className="mono" style={{ minWidth: 120 }}>{n}</span>
+                    <span className="muted mono grow" style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {srv.command ?? srv.url} {(srv.args ?? []).join(' ')}</span>
+                    <button className="btn btn-ghost btn-sm" aria-label={`Quitar ${n}`} title="Quitar" disabled={busy}
+                      onClick={() => window.confirm(`¿Quitar el servidor MCP «${n}» de ${c.label}?`) && run(() => backend!.removeMcpServer(c.id, n))}><Trash2 /></button>
+                  </div>
+                ))}</div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+      <div className="card">
+        <div className="card-head"><Plus size={15} /><h3>Añadir otro servidor MCP</h3></div>
+        <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <label className="field">Cliente
+            <select className="select" value={draft.client} onChange={e => setDraft(d => ({ ...d, client: e.target.value as McpClient['id'] }))}>
+              {q.data.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select></label>
+          <label className="field">Nombre<input className="input" value={draft.name} placeholder="p. ej. filesystem" onChange={e => setDraft(d => ({ ...d, name: e.target.value }))} /></label>
+          <label className="field">Comando<input className="input mono" value={draft.command} placeholder="p. ej. npx" onChange={e => setDraft(d => ({ ...d, command: e.target.value }))} /></label>
+          <label className="field">Argumentos (uno por línea)<textarea className="textarea mono" rows={3} value={draft.args} onChange={e => setDraft(d => ({ ...d, args: e.target.value }))} /></label>
+          <div><button className="btn btn-primary btn-sm" disabled={busy || !draft.name.trim() || !draft.command.trim()} onClick={add}><Plus />Añadir</button></div>
+          <p className="muted" style={{ margin: 0 }}>Reinicia Claude Desktop o Claude Code para que cargue los cambios. Antes del primer cambio se guarda una copia <code className="mono">.luaubrain.bak</code> del archivo.</p>
+          {error != null && <ErrorState error={error} what="la configuración MCP" />}
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -39,13 +95,12 @@ export function McpView() {
   const q = useQuery(b => b.getMcpStatus(), []);
   const s = q.data;
   const exe = s?.executable_path;
-  const command = exe ? `claude mcp add --scope user luaubrain -- "${exe}"` : null;
 
   return (
     <div className="page">
       <div className="page-narrow">
         <div className="page-head">
-          <div><h2>Conexión MCP</h2><p>Integración local por STDIO con Claude Code. El estado lo verifica el núcleo Rust.</p></div>
+          <div><h2>Conexión MCP</h2><p>Servidor MCP local dentro de LuauBrain.exe (STDIO, sin red), para Claude Desktop y Claude Code.</p></div>
           <div className="spacer" />
           <button className="btn" onClick={q.reload} disabled={q.status === 'loading'}><RefreshCw />Comprobar</button>
         </div>
@@ -63,7 +118,7 @@ export function McpView() {
                   </div>
                   <div className="card-body" style={{ borderTop: '1px solid var(--line)' }}>
                     <dl className="kv">
-                      <dt>Registro</dt><dd>{s.registered === null ? 'No comprobado' : s.registered ? 'Registrado en Claude Code' : 'No registrado'}</dd>
+                      <dt>Registro</dt><dd>{s.registered === null ? 'No comprobado' : s.registered ? 'Registrado en Claude Desktop o Claude Code' : 'No registrado'}</dd>
                       <dt>Última actividad</dt><dd>{s.last_activity_at ? `${relativeTime(s.last_activity_at)} (${new Date(s.last_activity_at).toLocaleString()})` : 'Sin actividad verificada'}</dd>
                       <dt>Ejecutable</dt><dd className="mono">{exe ?? 'No encontrado'}</dd>
                       <dt>Evidencia</dt><dd>{s.evidence ?? '—'}</dd>
@@ -71,17 +126,7 @@ export function McpView() {
                     </dl>
                   </div>
                 </div>
-                <div className="card">
-                  <div className="card-head"><h3>Instalación en Claude Code</h3></div>
-                  <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {command ? <>
-                      <p className="muted" style={{ margin: 0 }}>Ejecuta en PowerShell. Verifica antes la sintaxis con <code className="mono">claude mcp add --help</code>.</p>
-                      <CopyBlock text={command} />
-                      <p className="muted" style={{ margin: 0 }}>Después comprueba con:</p>
-                      <CopyBlock text="claude mcp list" />
-                    </> : <p className="muted" style={{ margin: 0 }}>El comando de instalación aparecerá cuando el núcleo localice el ejecutable <code className="mono">luaubrain-mcp.exe</code>.</p>}
-                  </div>
-                </div>
+                <McpClients onChange={q.reload} />
                 <div className="card">
                   <div className="card-head"><Wrench size={15} /><h3>Herramientas expuestas</h3><div style={{ flex: 1 }} /><span className="muted">{s.tools.length}</span></div>
                   {s.tools.length ? (

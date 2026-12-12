@@ -100,6 +100,18 @@ export interface Page<T> {
  * PROPOSED shape.
  */
 export type McpState = 'unknown' | 'not_installed' | 'registered' | 'active' | 'disconnected';
+/** An MCP client config on this PC (Claude Desktop / Claude Code) and its `mcpServers` entries. */
+export interface McpServerEntry { command?: string; args?: string[]; url?: string; type?: string; env?: Record<string, string> }
+export interface McpClient {
+  id: 'claude_desktop' | 'claude_code';
+  label: string;
+  config_path: string;
+  exists: boolean;
+  servers: Record<string, McpServerEntry>;
+  /** Set when the file exists but is not valid JSON; it is never overwritten then. */
+  error: string | null;
+}
+
 export interface McpStatus {
   state: McpState;
   executable_path: string | null;

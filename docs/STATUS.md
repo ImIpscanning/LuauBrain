@@ -35,3 +35,10 @@ No instalador publicado, release creada, hooks instalados ni cambios en Claude l
 ## Revisión de la entrega de Claude 6ed5bdc
 
 Se conservaron shell, vistas, tests y motor adaptado MIT. Se corrigieron envelopes de argumentos, mapeo SearchHit/Graph/McpStatus, límites incompatibles 200–400 frente a 100, alias de kinds, paginación Memory, captura de revisión al editar y refresh entre procesos. Se agregó Monaco a la edición y creación manual de memorias, con una prueba de interacción del diálogo. El salto desde una memoria ahora pide su subgrafo de foco, incluso fuera de la página de overview. remove_project y guardado de archivos siguen mostrando no implementado; no se inventa disponibilidad. La rama de Claude no se modifica.
+
+## Claude 2026-12-11 — app única y clientes MCP
+
+- `LuauBrain.exe --mcp [--project UUID]` arranca el mismo servidor MCP STDIO que `luaubrain-mcp.exe` (lógica movida a `brain_mcp::run_stdio`). Smoke real en Windows: initialize + tools/list = 19 herramientas.
+- Nuevos comandos Tauri `list_mcp_clients`, `set_mcp_server`, `remove_mcp_server`, `connect_luaubrain` (src-tauri/src/mcp_clients.rs): editan `mcpServers` de Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`) y Claude Code (`~/.claude.json`), conservando otras claves, copia `.luaubrain.bak` antes del primer cambio, escritura atómica y sin tocar archivos JSON inválidos. 2 tests Rust.
+- `get_mcp_status` informa el ejecutable real y si `luaubrain` está registrado; el handshake sigue sin observarse (no se muestra "Activo").
+- Build nativo Windows 10 LTSC: `cargo build --release` del workspace y `npm run tauri -- build` pasaron; instalador NSIS `LuauBrain_0.1.0_x64-setup.exe` (5 MB). La ventana abre con el núcleo Rust. Pendiente: probar los botones de conexión contra la configuración real del usuario y Claude Desktop de Microsoft Store.

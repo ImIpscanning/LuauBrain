@@ -1,7 +1,7 @@
 import {invoke} from '@tauri-apps/api/core';
 import {listen,type UnlistenFn} from '@tauri-apps/api/event';
 import {BackendError,normalizeError,type Backend,type BackendEvent} from './backend';
-import type {Graph,McpStatus,Memory,Page,Project,SearchHit,Stats} from './contracts';
+import type {Graph,McpClient,McpStatus,Memory,Page,Project,SearchHit,Stats} from './contracts';
 import type {Contracts,MemoryKind,MemoryViewRequest,SearchViewRequest,StoreMemory} from '../../../../packages/contracts/src/generated';
 
 async function call<T>(command:string,args?:Record<string,unknown>):Promise<T>{
@@ -55,6 +55,10 @@ export function createTauriBackend():Backend{
     readProjectFile:()=>Promise.reject(new BackendError('not_implemented','La lectura de archivos del proyecto aún no está disponible.')),
     saveProjectFile:()=>Promise.reject(new BackendError('not_implemented','El guardado seguro de archivos aún no está disponible.')),
     getMcpStatus:()=>call<McpStatus>('get_mcp_status'),
+    listMcpClients:()=>call<McpClient[]>('list_mcp_clients'),
+    setMcpServer:(client,name,server)=>call('set_mcp_server',{client,name,server}),
+    removeMcpServer:(client,name)=>call('remove_mcp_server',{client,name}),
+    connectLuauBrain:client=>call('connect_luaubrain',{client}),
     getStats:()=>call<Stats>('get_stats'),
     exportBackup:()=>call<{path:string}>('export_backup',{target:null}),
     subscribe(handler){
