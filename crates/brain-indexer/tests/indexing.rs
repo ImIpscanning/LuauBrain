@@ -152,3 +152,28 @@ fn large_scripts_up_to_50_mib() {
     let too_big = "x".repeat(50 * 1024 * 1024 + 1);
     assert!(brain_indexer::create_file(&db, &p.id, "Huge.luau", &too_big).is_err());
 }
+
+#[test]
+fn import_copies_folders_byte_for_byte_and_never_overwrites() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("project");
+    let src = tmp.path().join("Downloads").join("Juego");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::create_dir_all(src.join("modulos")).unwrap();
+    let bytes = b"-- \xc3\xb1 acentos\r\nlocal function a() return 1 end\r\n".to_vec();
+    std::fs::write(src.join("main.luau"), &bytes).unwrap();
+    std::fs::write(src.join("modulos").join("util.lua"), "return {}").unwrap();
+    std::fs::write(src.join("logo.png"), [0u8; 4]).unwrap();
+    std::fs::write(src.join("secrets.lua"), "x").unwrap();
+    let db = Database::open(tmp.path().join("test.sqlite3")).unwrap();
+    let p = db.add_project("test", &root).unwrap();
+    let r = brain_indexer::import_paths(&db, &p.id, &[src.clone()]).unwrap();
+    assert_eq!(r.imported.len(), 2, "{r:?}");
+    assert_eq!(std::fs::read(root.join("Juego/main.luau")).unwrap(), bytes);
+    assert!(root.join("Juego/modulos/util.lua").is_file());
+    assert!(!root.join("Juego/logo.png").exists() && !root.join("Juego/secrets.lua").exists());
+    assert_eq!(r.skipped.len(), 1); // the secret-named script, with its reason
+    let again = brain_indexer::import_paths(&db, &p.id, &[src]).unwrap();
+    assert!(again.imported.is_empty() && again.skipped.len() == 3);
+    assert_eq!(brain_indexer::search(&db, &p.id, "a", 10).unwrap().is_empty(), false);
+}

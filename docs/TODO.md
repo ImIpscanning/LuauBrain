@@ -1,6 +1,6 @@
 # LuauBrain — qué falta
 
-Estado al 2026-12-12 (v0.2.8). Revisado sobre `main` (núcleo Rust, app Tauri, MCP, docs y CI).
+Estado al 2026-12-12 (v0.2.9). Revisado sobre `main` (núcleo Rust, app Tauri, MCP, docs y CI).
 
 ## Hecho
 
@@ -15,7 +15,7 @@ Estado al 2026-12-12 (v0.2.8). Revisado sobre `main` (núcleo Rust, app Tauri, M
 - Proyectos gestionados sin rutas (`Documents\LuauBrain\proyectos`), crear, subir y arrastrar scripts (hasta 50 MB), con motivo claro de cada rechazo.
 - Universo: un brazo compacto por proyecto, líneas con luz viajando, vista previa del código al pasar el ratón, movimiento continuo y resolución dinámica (50–60 fps con zoom).
 - Línea de tiempo, scripts con errores de sintaxis en rojo (y ya indexados), funciones duplicadas y «Explicar con Claude».
-- Release v0.2.8 con instalador NSIS (solo se mantiene la última versión publicada).
+- Release v0.2.9 con instalador NSIS (solo se mantiene la última versión publicada).
 
 ## Falta
 

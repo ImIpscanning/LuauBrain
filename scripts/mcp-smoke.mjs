@@ -31,7 +31,7 @@ let c;
 try{
   c=client();await c.start();
   const tools=(await c.send('tools/list',{})).result.tools;
-  assert.equal(tools.length,22);assert.ok(tools.every(t=>t.inputSchema.type==='object'));
+  assert.equal(tools.length,23);assert.ok(tools.every(t=>t.inputSchema.type==='object'));
   const input={project_id:project,kind:'decision',title:'Persistent MCP smoke',body:'Use SQLite WAL for durable knowledge',tags:['smoke'],source_refs:['smoke-test']};
   const m=(await c.call('memory_store',input)).data;
   assert.equal((await c.call('memory_store',input)).data.id,m.id);
@@ -55,5 +55,5 @@ try{
   await c.call('memory_delete',{project_id:project,id:m.id,confirm:false},true);
   await c.call('memory_delete',{project_id:project,id:m.id,confirm:true});
   await c.call('memory_get',{project_id:project,id:m.id},true);
-  console.log('PASS: initialize, 22 typed tools, calls, restart persistence, scope, revision conflict, archive/restore, graph, context, delete');
+  console.log('PASS: initialize, 23 typed tools, calls, restart persistence, scope, revision conflict, archive/restore, graph, context, delete');
 }finally{if(c)await c.close();rmSync(work,{recursive:true,force:true});}

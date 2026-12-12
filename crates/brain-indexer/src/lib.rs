@@ -377,9 +377,8 @@ pub fn create_managed_project_in(db: &Database, name: &str, base: &Path) -> Resu
     db.add_project(name.trim(), &root)
 }
 
-/// Creates a new .luau/.lua/.md file inside the project (subfolders allowed). Never overwrites; reindexes.
-pub fn create_file(db: &Database, project: &str, relative: &str, content: &str) -> Result<FileContent> {
-    let root = db.project(project)?.root;
+/// Validates a new project-relative path and opens it with create_new (never overwrites).
+fn new_file(root: &Path, relative: &str) -> Result<std::fs::File> {
     let rel = Path::new(relative);
     let plain = rel.components().all(|c| matches!(c, std::path::Component::Normal(_)));
     let ext = rel.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
@@ -387,29 +386,93 @@ pub fn create_file(db: &Database, project: &str, relative: &str, content: &str) 
         return Err(error("invalid_path", "Nombre no válido: usa un nombre simple como src/Combate.luau"));
     }
     if !matches!(ext.as_str(), "luau" | "lua" | "md") {
-        return Err(error("invalid_path", "Solo se aceptan archivos .luau, .lua, .md o .txt"));
+        return Err(error("invalid_path", "Solo se aceptan archivos .luau, .lua o .md"));
     }
     if excluded(rel) {
         return Err(error("invalid_path", "Nombre bloqueado por seguridad: no puede empezar por «.» ni contener token, secret o credential. Renómbralo"));
     }
-    if content.len() > MAX_FILE_BYTES {
-        return Err(error("invalid_input", "Archivo demasiado grande (máximo 50 MB)"));
-    }
     let full = root.join(rel);
     let parent = full.parent().ok_or_else(|| error("invalid_path", "Invalid path"))?;
     std::fs::create_dir_all(parent).map_err(internal)?;
-    if !parent.canonicalize().map_err(internal)?.starts_with(&root) {
+    if !parent.canonicalize().map_err(internal)?.starts_with(root) {
         return Err(error("invalid_path", "Path escapes the project root"));
     }
-    let mut file = std::fs::OpenOptions::new()
+    std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&full)
-        .map_err(|e| if e.kind() == std::io::ErrorKind::AlreadyExists { error("conflict", "Ya existe un archivo con ese nombre") } else { internal(e) })?;
+        .map_err(|e| if e.kind() == std::io::ErrorKind::AlreadyExists { error("conflict", "Ya existe un archivo con ese nombre") } else { internal(e) })
+}
+
+/// Creates a new .luau/.lua/.md file inside the project (subfolders allowed). Never overwrites; reindexes.
+pub fn create_file(db: &Database, project: &str, relative: &str, content: &str) -> Result<FileContent> {
+    if content.len() > MAX_FILE_BYTES {
+        return Err(error("invalid_input", "Archivo demasiado grande (máximo 50 MB)"));
+    }
+    let root = db.project(project)?.root;
+    let mut file = new_file(&root, relative)?;
     std::io::Write::write_all(&mut file, content.as_bytes()).map_err(internal)?;
     drop(file);
     index(db, project, &AtomicBool::new(false))?;
     read_file(db, project, relative)
+}
+
+#[derive(Debug, Default, serde::Serialize)]
+pub struct ImportReport {
+    pub imported: Vec<String>,
+    /// (source path, reason) for every file that was not copied.
+    pub skipped: Vec<(String, String)>,
+}
+
+/// Copies local files or folders into the project byte for byte (the caller never has to send their text).
+/// A folder keeps its own name and subfolders; only .luau/.lua/.md are copied; nothing is overwritten.
+pub fn import_paths(db: &Database, project: &str, sources: &[std::path::PathBuf]) -> Result<ImportReport> {
+    let root = db.project(project)?.root;
+    let mut report = ImportReport::default();
+    for source in sources {
+        if !source.is_absolute() {
+            report.skipped.push((source.display().to_string(), "La ruta debe ser absoluta".into()));
+            continue;
+        }
+        let base = source.parent().unwrap_or(source);
+        let mut walker = ignore::WalkBuilder::new(source);
+        walker.hidden(true).git_ignore(true).require_git(false).follow_links(false);
+        for entry in walker.build() {
+            let Ok(entry) = entry else {
+                report.skipped.push((source.display().to_string(), "No se pudo leer".into()));
+                continue;
+            };
+            if !entry.file_type().is_some_and(|t| t.is_file()) {
+                continue;
+            }
+            let path = entry.path();
+            let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+            if !matches!(ext.as_str(), "luau" | "lua" | "md") {
+                continue; // folders often hold images, configs…: not an error
+            }
+            let shown = path.display().to_string();
+            let relative = path.strip_prefix(base).unwrap_or(path).to_string_lossy().replace('\\', "/");
+            if entry.metadata().map(|m| m.len()).unwrap_or(u64::MAX) > MAX_FILE_BYTES as u64 {
+                report.skipped.push((shown, "Archivo demasiado grande (máximo 50 MB)".into()));
+                continue;
+            }
+            let copied = new_file(&root, &relative).and_then(|mut dest| {
+                let mut src = std::fs::File::open(path).map_err(internal)?;
+                std::io::copy(&mut src, &mut dest).map_err(|e| {
+                    let _ = std::fs::remove_file(root.join(&relative)); // no half-copied files
+                    internal(e)
+                })
+            });
+            match copied {
+                Ok(_) => report.imported.push(relative),
+                Err(e) => report.skipped.push((shown, e.message)),
+            }
+        }
+    }
+    if !report.imported.is_empty() {
+        index(db, project, &AtomicBool::new(false))?;
+    }
+    Ok(report)
 }
 
 pub fn read_file(db: &Database, project: &str, relative: &str) -> Result<FileContent> {

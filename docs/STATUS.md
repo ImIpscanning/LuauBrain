@@ -54,3 +54,7 @@ Se conservaron shell, vistas, tests y motor adaptado MIT. Se corrigieron envelop
 ## Claude 2026-12-12 — rendimiento (v0.2.8)
 
 Medido por CDP en la app real (Intel UHD 630, 1280x800 @125%): comandos Rust 4–8 ms; pausado 60 fps. Causas: oscilación de `renderScale` (reasignación de canvas, tareas largas de 50–70 ms), stage 2×245 px más ancho que la ventana, ray-march de la lente con zoom y cielo WebGL. Cambios en blackhole.js/accretion.js/sky.js/app.css documentados en NOTICE.md.
+
+## Claude 2026-12-12 — importación por rutas (v0.2.9)
+
+`brain_indexer::import_paths` + herramienta MCP `code_file_import` (23): copia archivos/carpetas locales byte a byte con las reglas de `create_file` (refactorizadas en `new_file`). Test `import_copies_folders_byte_for_byte_and_never_overwrites`; probado vía `LuauBrain.exe --mcp`.

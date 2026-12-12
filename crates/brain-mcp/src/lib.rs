@@ -32,6 +32,13 @@ pub struct FileCreateRequest {
 }
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+pub struct FileImportRequest {
+    pub project_id: String,
+    /// Absolute paths of local files or folders (folders are copied with their subfolders).
+    pub paths: Vec<String>,
+}
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ProjectRemoveRequest {
     pub project_id: String,
     pub confirm: bool,
@@ -318,6 +325,21 @@ impl BrainServer {
         self.run(&p, move |db| {
             let f = brain_indexer::create_file(&db, &r.project_id, &r.relative_path, &r.content)?;
             Ok(serde_json::json!({"relative_path": f.relative_path, "symbols": f.symbols.len()}))
+        })
+        .await
+    }
+    #[tool(
+        description = "Copy local .luau/.lua/.md files or whole folders into a project byte for byte and index them, in ONE call. Prefer this over code_file_create whenever the files already exist on disk: you only send paths, never their text. Never overwrites, never runs code. Only call when the user asks to add those files."
+    )]
+    async fn code_file_import(&self, Parameters(r): Parameters<FileImportRequest>) -> CallToolResult {
+        if r.paths.is_empty() || r.paths.len() > 1000 {
+            return response::<()>(Err(error("invalid_input", "Give between 1 and 1000 paths")));
+        }
+        let p = r.project_id.clone();
+        self.run(&p, move |db| {
+            let paths: Vec<_> = r.paths.iter().map(std::path::PathBuf::from).collect();
+            let report = brain_indexer::import_paths(&db, &r.project_id, &paths)?;
+            Ok(serde_json::json!({"imported": report.imported.len(), "files": report.imported, "skipped": report.skipped}))
         })
         .await
     }
