@@ -207,7 +207,8 @@ export function createAccretionPass(gl, clusters, surface, scene) {
     gl.uniform1f(ray.u('uSkyFocal'),Math.min(camera.width,camera.height)*.46*3.4*(1+.10*(scene.view.zoom-1)));
     gl.uniform4f(ray.u('uRotation'),camera.cy,camera.sy,camera.cp,camera.sp);
     gl.uniform1f(ray.u('uTime'),scene.time);
-    stats.steps=scene.region?176:136;stats.visibleHoles=0;gl.uniform1i(ray.u('uSteps'),stats.steps);
+    // LuauBrain: fewer ray-march steps when the dynamic render scale is low (heavy zoom on a slow GPU).
+    stats.steps=Math.round((scene.region?176:136)*(.55+.45*Math.min(1,scene.renderScale??1)));stats.visibleHoles=0;gl.uniform1i(ray.u('uSteps'),stats.steps);
     const rotate=p=>{const z=p[0]*camera.sy+p[2]*camera.cy;return [p[0]*camera.cy-p[2]*camera.sy,p[1]*camera.cp-z*camera.sp,p[1]*camera.sp+z*camera.cp];};
     const order=clusters.map((_,i)=>i).sort((a,b)=>holes[a*4+2]-holes[b*4+2]);
     for(const i of order){

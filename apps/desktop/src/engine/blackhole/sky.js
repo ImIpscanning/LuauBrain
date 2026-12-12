@@ -236,10 +236,12 @@ export function createSkyRenderer(canvas, scene) {
   const render = camera => {
     if (gl.isContextLost()) return false;
     const {width, height, cy, sy, cp, sp} = camera;
-    const key = [width, height, cy, sy, cp, sp, scene.view.zoom, window.devicePixelRatio, scene.time].join(',');
+    const key = [width, height, cy, sy, cp, sp, scene.view.zoom, window.devicePixelRatio, Math.floor(scene.time * 30), scene.renderScale].join(',');
+    // LuauBrain: the sky drifts slowly; redraw it at most 30 times per second (camera changes still redraw at once).
     if (key === previous) return true;
     previous = key;
-    const dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(6000000 / Math.max(1, width * height)));
+    // LuauBrain: the blurred grey sky needs no more than CSS resolution, and follows the dynamic render scale.
+    const dpr = Math.min(1, window.devicePixelRatio || 1, Math.sqrt(6000000 / Math.max(1, width * height))) * (scene.renderScale ?? 1);
     const w = Math.max(1, Math.round(width * dpr)), h = Math.max(1, Math.round(height * dpr));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const focal = Math.min(width, height) * .46 * 3.4 * (1 + .10 * (scene.view.zoom - 1));

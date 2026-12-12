@@ -21,4 +21,5 @@ LuauBrain changes:
 - `lensing.js`: reads `scene.lensDprCap` instead of the fixed 1.5 DPR cap.
 - `blackhole.js`: region hub counts say "nodos" (Spanish UI) instead of "pages".
 - Attribution headers added to each file.
-- LuauBrain: dynamic resolution (`scene.renderScale`, 0.4–1) for the lens/disk pass keeps ~60 fps when zoomed in; the map keeps moving under sheets at up to 30 fps; spin never pauses (except while dragging or during a camera flight); inside a region the camera follows the turning region.
+- LuauBrain: dynamic resolution (`scene.renderScale`, 0.25–1, also scaling ray-march steps) for the lens/disk pass keeps ~60 fps when zoomed in; the map keeps moving under sheets at up to 30 fps; spin never pauses (except while dragging or during a camera flight); inside a region the camera follows the turning region.
+- LuauBrain: the star sky renders at CSS resolution scaled by `renderScale`, and redraws its slow drift at most 30 times per second.

@@ -807,17 +807,20 @@ export function createBlackHole(container, graph, options = {}) {
   }
   // LuauBrain: dynamic resolution. Zooming in makes the ray-marched disk cover the whole screen;
   // instead of dropping to ~10 fps, the lens pass renders at a lower scale and recovers when it is cheap again.
-  let frameMs = 16.7, lastDrawnAt = null;
+  let frameMs = 16.7, lastDrawnAt = null, settle = 0;
   function adaptRenderScale(now) {
     if (lastDrawnAt !== null) {
       const dt = now - lastDrawnAt;
-      if (dt < 250) frameMs += (dt - frameMs) * .1; // ignore pauses (hidden window, debugger)
+      if (dt < 250) frameMs += (dt - frameMs) * .15; // ignore pauses (hidden window, debugger)
     }
     lastDrawnAt = now;
+    if (settle > 0) { settle--; return; } // let the average reflect the last change before acting again
     const target = frameBudget || 1000 / 60;
     const s = scene.renderScale;
-    const next = frameMs > target * 1.2 ? Math.max(.4, s - .05) : frameMs < target * 1.05 ? Math.min(1, s + .05) : s;
-    if (next !== s) { scene.renderScale = Math.round(next * 20) / 20; frameMs = target; }
+    // Drop fast when slow (bigger step the slower it is); climb back slowly only when clearly fast.
+    const next = frameMs > target * 1.15 ? Math.max(.25, s - (frameMs > target * 1.8 ? .1 : .05))
+      : frameMs < target * 1.04 ? Math.min(1, s + .05) : s;
+    if (next !== s) { scene.renderScale = Math.round(next * 20) / 20; settle = next < s ? 8 : 30; }
   }
   function step(now) {
     // Under a glass sheet the map keeps moving at up to 30 fps: the blur behind the sheet costs a full-screen pass.
