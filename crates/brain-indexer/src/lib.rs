@@ -383,11 +383,17 @@ pub fn create_file(db: &Database, project: &str, relative: &str, content: &str) 
     let rel = Path::new(relative);
     let plain = rel.components().all(|c| matches!(c, std::path::Component::Normal(_)));
     let ext = rel.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-    if relative.is_empty() || relative.len() > 1024 || !plain || excluded(rel) || !matches!(ext.as_str(), "luau" | "lua" | "md") {
-        return Err(error("invalid_path", "Expected a new .luau, .lua or .md path inside the project"));
+    if relative.is_empty() || relative.len() > 1024 || !plain {
+        return Err(error("invalid_path", "Nombre no válido: usa un nombre simple como src/Combate.luau"));
+    }
+    if !matches!(ext.as_str(), "luau" | "lua" | "md") {
+        return Err(error("invalid_path", "Solo se aceptan archivos .luau, .lua, .md o .txt"));
+    }
+    if excluded(rel) {
+        return Err(error("invalid_path", "Nombre bloqueado por seguridad: no puede empezar por «.» ni contener token, secret o credential. Renómbralo"));
     }
     if content.len() > MAX_FILE_BYTES {
-        return Err(error("invalid_input", "File too large (max 50 MiB)"));
+        return Err(error("invalid_input", "Archivo demasiado grande (máximo 50 MB)"));
     }
     let full = root.join(rel);
     let parent = full.parent().ok_or_else(|| error("invalid_path", "Invalid path"))?;
@@ -399,7 +405,7 @@ pub fn create_file(db: &Database, project: &str, relative: &str, content: &str) 
         .write(true)
         .create_new(true)
         .open(&full)
-        .map_err(|e| if e.kind() == std::io::ErrorKind::AlreadyExists { error("conflict", "A file with that name already exists") } else { internal(e) })?;
+        .map_err(|e| if e.kind() == std::io::ErrorKind::AlreadyExists { error("conflict", "Ya existe un archivo con ese nombre") } else { internal(e) })?;
     std::io::Write::write_all(&mut file, content.as_bytes()).map_err(internal)?;
     drop(file);
     index(db, project, &AtomicBool::new(false))?;

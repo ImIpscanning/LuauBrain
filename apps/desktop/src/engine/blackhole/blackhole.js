@@ -121,17 +121,20 @@ export function createBlackHole(container, graph, options = {}) {
       const slot = siblings.indexOf(i);
       const u = frac(.5 + slot * .7548776662), v = frac(.5 + slot * .5698402910);
       // LuauBrain: each group is its own arm (no overlap, a gap between arms, a slight spiral) instead of one mixed disc.
-      const radius = .34 + .72 * Math.sqrt(v);
-      const angle = sector.start + sector.width * (.1 + .8 * u) + (radius - .34) * .45;
+      // Compact arms: a project's nodes stay close together (angular span capped at ~70°, radius .46-.92),
+      // so its lines stay inside its own arm and never cut through the core.
+      const radius = .46 + .46 * Math.sqrt(v);
+      const span = Math.min(sector.width * .8, 1.2);
+      const angle = sector.start + sector.width / 2 + span * (u - .5) + (radius - .46) * .5;
       const z = (frac(Math.sin(i * 12.9898 + 4.1) * 43758.5453) - .5) * .26;
       return [radius * Math.cos(angle), radius * Math.sin(angle) * .9, z];
     });
     Object.entries(regions).forEach(([name, r]) => {
       const own = pageOrbits.filter((_, i) => nodes[i].region === name);
-      const mid = sectors[name].start + sectors[name].width / 2 + .16;
+      const mid = sectors[name].start + sectors[name].width / 2 + .11;
       // LuauBrain: a region's centre sits in the middle of its own sector at its nodes' mean distance, never on the
       // black hole (the plain average of a wide sector, e.g. one project with most nodes, collapsed onto the centre).
-      const reach = own.length ? Math.max(.6, own.reduce((sum, p) => sum + Math.hypot(p[0], p[1] / .9), 0) / own.length) : .7;
+      const reach = own.length ? Math.max(.62, own.reduce((sum, p) => sum + Math.hypot(p[0], p[1] / .9), 0) / own.length) : .7;
       const depth = own.length ? own.reduce((sum, p) => sum + p[2], 0) / own.length : 0;
       r.center = [reach * Math.cos(mid), .9 * reach * Math.sin(mid), depth];
       r.spread = r.spread.map(v => v * .76);
@@ -164,8 +167,9 @@ export function createBlackHole(container, graph, options = {}) {
     }
     // Light beads: small lights travelling along page links and idea spokes.
     beadLinks = [
-      ...ideas.map((idea, n) => ({spoke: true, page: idea.page, idea: n})),
+      // Links first, so every line gets a travelling light before idea spokes use up the bead budget.
       ...edges.map(([a, b]) => ({spoke: false, a, b})),
+      ...ideas.map((idea, n) => ({spoke: true, page: idea.page, idea: n})),
     ];
     beadCount = Math.min(quality === 'low' ? 60 : quality === 'medium' ? 160 : 320, beadLinks.length);
     buildHubs();
@@ -446,8 +450,8 @@ export function createBlackHole(container, graph, options = {}) {
       ctx.moveTo(points[a].x, points[a].y);
       ctx.lineTo(points[b].x, points[b].y);
       ctx.strokeStyle = active ? '#ffffff' : '#bdbdbd';
-      ctx.globalAlpha = opacity * (active ? .62 : selected === null ? .075 : .035);
-      ctx.lineWidth = active ? 1.1 : .55;
+      ctx.globalAlpha = opacity * (active ? .62 : selected === null ? .2 : .06);
+      ctx.lineWidth = active ? 1.1 : .7;
       ctx.stroke();
     }
 
@@ -562,7 +566,9 @@ export function createBlackHole(container, graph, options = {}) {
       const duration = 2.6 + 2.8 * hash(j * 3 + 1);
       const t = glowTime / duration + hash(j * 3 + 2);
       const cycle = Math.floor(t), f = t - cycle;
-      const link = beadLinks[Math.floor(hash(j * 7919 + cycle * 104729) * beadLinks.length)];
+      // LuauBrain: the first beads walk the page links one each (every line keeps moving); the rest are random.
+      const pick = hash(j * 7919 + cycle * 104729);
+      const link = j < Math.min(edges.length, beadCount >> 1) ? beadLinks[j] : beadLinks[Math.floor(pick * beadLinks.length)];
       let start, end, opacity, touches;
       if (link.spoke) {
         opacity = visibility.get(nodes[link.page].region);

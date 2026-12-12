@@ -25,3 +25,4 @@ LuauBrain changes:
 - LuauBrain: the star sky renders at CSS resolution scaled by `renderScale`, and redraws its slow drift at most 30 times per second.
 - LuauBrain: region centres follow the middle of their sector instead of the plain node average, so a wide region never sits on the black hole (blackhole.js).
 - LuauBrain: groups are separate spiral arms with gaps instead of overlapping wedges (blackhole.js setGraph).
+- LuauBrain: compact arms (capped span, tighter radius), brighter page links, travelling lights on every link first (blackhole.js).

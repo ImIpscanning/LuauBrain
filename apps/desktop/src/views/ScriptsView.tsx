@@ -12,8 +12,10 @@ import { useDebounced } from './SearchView';
 export function ScriptsView() {
   const backend = useApp(s => s.backend);
   const activeProject = useApp(s => s.projectId);
+  const setProject = useApp(s => s.setProject);
   const projects = useQuery(b => b.listProjects(), []);
   const projectId = activeProject ?? projects.data?.[0]?.id ?? null;
+  const [report, setReport] = useState<{ ok: string[]; failed: { name: string; why: string }[] } | null>(null);
   const files = useQuery(b => (projectId ? b.listProjectFiles(projectId) : Promise.resolve([])), [projectId]);
   const [filter, setFilter] = useState('');
   const [path, setPath] = useState<string | null>(null);
@@ -48,10 +50,12 @@ export function ScriptsView() {
     if (!backend || !projectId || entries.length === 0) return;
     setError(null);
     let last: string | null = null;
+    const ok: string[] = [], failed: { name: string; why: string }[] = [];
     for (const entry of entries) {
-      try { last = (await backend.createProjectFile(projectId, entry.path, entry.content)).relative_path; }
-      catch (e) { setError(normalizeError(e)); }
+      try { last = (await backend.createProjectFile(projectId, entry.path, entry.content)).relative_path; ok.push(last); }
+      catch (e) { failed.push({ name: entry.path, why: normalizeError(e).message }); }
     }
+    setReport({ ok, failed });
     files.reload();
     if (last) await open(last, true);
   };
@@ -85,6 +89,11 @@ export function ScriptsView() {
       ) : (
         <div className="scripts">
           <aside className="card scripts-files" aria-label="Archivos">
+            {(projects.data?.length ?? 0) > 1 && (
+              <select className="select scripts-project" aria-label="Proyecto de los scripts" value={projectId ?? ''} onChange={e => { setProject(e.target.value); setPath(null); setFile(null); setReport(null); }}>
+                {projects.data!.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            )}
             <div className="scripts-actions">
               <button className="btn btn-sm" onClick={() => setNewName('')} disabled={!projectId}><FilePlus2 />Nuevo</button>
               <button className="btn btn-sm" onClick={() => upload.current?.click()} disabled={!projectId}><Upload />Subir</button>
@@ -93,6 +102,13 @@ export function ScriptsView() {
                 await createFiles(await Promise.all(picked.map(async f => ({ path: asScriptPath(f.name), content: await f.text() }))));
               }} />
             </div>
+            {report && (
+              <div className={`scripts-report ${report.failed.length ? 'has-fail' : ''}`} role="status">
+                {report.ok.length > 0 && <p>{report.ok.length === 1 ? '1 script subido' : `${report.ok.length} scripts subidos`}</p>}
+                {report.failed.map(f => <p key={f.name} className="fail"><b>{f.name}</b>: {f.why}</p>)}
+                <button className="btn btn-ghost btn-sm" onClick={() => setReport(null)}>Cerrar</button>
+              </div>
+            )}
             {newName !== null && (
               <form className="scripts-new" onSubmit={e => { e.preventDefault(); const name = newName; setNewName(null); if (name.trim()) void createFiles([{ path: asScriptPath(name), content: '' }]); }}>
                 <input className="input mono" autoFocus value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setNewName(null); }} placeholder="src/Combate.luau" aria-label="Nombre del nuevo script" />
