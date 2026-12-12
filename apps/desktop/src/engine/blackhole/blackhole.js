@@ -120,14 +120,15 @@ export function createBlackHole(container, graph, options = {}) {
       const siblings = nodes.reduce((list, n, j) => { if (n.region === node.region) list.push(j); return list; }, []);
       const slot = siblings.indexOf(i);
       const u = frac(.5 + slot * .7548776662), v = frac(.5 + slot * .5698402910);
-      const angle = sector.start - sector.width * .16 + sector.width * 1.32 * u;
+      // LuauBrain: each group is its own arm (no overlap, a gap between arms, a slight spiral) instead of one mixed disc.
       const radius = .34 + .72 * Math.sqrt(v);
+      const angle = sector.start + sector.width * (.1 + .8 * u) + (radius - .34) * .45;
       const z = (frac(Math.sin(i * 12.9898 + 4.1) * 43758.5453) - .5) * .26;
       return [radius * Math.cos(angle), radius * Math.sin(angle) * .9, z];
     });
     Object.entries(regions).forEach(([name, r]) => {
       const own = pageOrbits.filter((_, i) => nodes[i].region === name);
-      const mid = sectors[name].start + sectors[name].width / 2;
+      const mid = sectors[name].start + sectors[name].width / 2 + .16;
       // LuauBrain: a region's centre sits in the middle of its own sector at its nodes' mean distance, never on the
       // black hole (the plain average of a wide sector, e.g. one project with most nodes, collapsed onto the centre).
       const reach = own.length ? Math.max(.6, own.reduce((sum, p) => sum + Math.hypot(p[0], p[1] / .9), 0) / own.length) : .7;

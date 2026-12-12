@@ -24,7 +24,9 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
   const setPanel = useApp(s => s.setInspector);
   const setFps = useApp(s => s.setFps);
   const settings = useSettings();
-  const [groupBy, setGroupBy] = useState<GroupBy>('family');
+  // All projects: one arm per project. One project: group it by kind. A manual choice wins.
+  const [chosenGroup, setGroupBy] = useState<GroupBy | null>(null);
+  const groupBy: GroupBy = chosenGroup ?? (projectId ? 'family' : 'project');
   const [families, setFamilies] = useState<Set<NodeFamily>>(() => new Set(FAMILIES));
   const [selectedId, setSelectedId] = useState<string | null>(focusId);
   const [prevFocus, setPrevFocus] = useState(focusId);
