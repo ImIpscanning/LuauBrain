@@ -27,7 +27,7 @@ pub struct FileCreateRequest {
     pub project_id: String,
     /// New relative path such as `src/Combat.luau`; .luau, .lua or .md only.
     pub relative_path: String,
-    /// File text, max 64 KiB.
+    /// File text, max 50 MiB.
     pub content: String,
 }
 #[derive(Debug, Deserialize, JsonSchema)]

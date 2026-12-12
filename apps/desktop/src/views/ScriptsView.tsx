@@ -29,7 +29,8 @@ export function ScriptsView() {
   useEffect(() => { useApp.getState().setUnsavedChanges(dirty); }, [dirty]);
   useEffect(() => () => useApp.getState().setUnsavedChanges(false), []);
   useEffect(() => {
-    if (!backend || !isLuau || !file) return;
+    // Live checks re-parse the whole file; above 2 MB they would make typing sluggish.
+    if (!backend || !isLuau || !file || checked.length > 2_000_000) return;
     let alive = true;
     backend.checkLuau(checked).then(d => { if (alive) setDiagnostics(d); }, () => { if (alive) setDiagnostics([]); });
     return () => { alive = false; };
@@ -115,10 +116,10 @@ export function ScriptsView() {
               <>
                 <div className="scripts-bar">
                   <span className="mono">{file.relative_path}{dirty ? ' •' : ''}</span>
-                  <span className="muted">{isLuau ? (diagnostics.length ? `${diagnostics.length} error(es) de sintaxis` : 'Sintaxis correcta') : 'Markdown'}</span>
+                  <span className="muted">{isLuau ? (text.length > 2_000_000 ? 'Archivo grande: sin revisión en directo' : diagnostics.length ? `${diagnostics.length} error(es) de sintaxis` : 'Sintaxis correcta') : 'Markdown'}</span>
                   <button className="btn btn-sm" disabled={!dirty || saving} onClick={() => void save()}><Save />{saving ? 'Guardando…' : 'Guardar'}</button>
                 </div>
-                <Editor value={text} onChange={setText} language={isLuau ? 'lua' : 'markdown'} diagnostics={isLuau ? diagnostics : undefined} onSave={() => void save()} label={`Editor de ${file.relative_path}`} />
+                <Editor value={text} onChange={setText} language={isLuau ? 'lua' : 'markdown'} diagnostics={isLuau && text.length <= 2_000_000 ? diagnostics : undefined} onSave={() => void save()} label={`Editor de ${file.relative_path}`} />
               </>
             )}
           </section>
@@ -128,7 +129,7 @@ export function ScriptsView() {
               {functions.length === 0 ? <p className="muted">Ninguna.</p> : (
                 <ul>{functions.map(s => <li key={`${s.name}:${s.start_line}`}><button className="btn btn-sm btn-ghost" onClick={() => revealLine(s.start_line)}>{s.name}<span className="muted"> :{s.start_line}</span></button></li>)}</ul>
               )}
-              {diagnostics.length > 0 && <><h4>Errores</h4><ul>{diagnostics.map((d, i) => <li key={i}><button className="btn btn-sm btn-ghost" onClick={() => revealLine(d.start_line)}>L{d.start_line}: {d.message}</button></li>)}</ul></>}
+              {diagnostics.length > 0 && text.length <= 2_000_000 && <><h4>Errores</h4><ul>{diagnostics.map((d, i) => <li key={i}><button className="btn btn-sm btn-ghost" onClick={() => revealLine(d.start_line)}>L{d.start_line}: {d.message}</button></li>)}</ul></>}
             </aside>
           )}
         </div>

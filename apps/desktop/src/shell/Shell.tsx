@@ -54,7 +54,7 @@ function BrandBlock() {
   const source = backend?.kind === 'tauri' ? 'núcleo Rust' : backend?.kind === 'fixtures' ? null : 'sin núcleo';
   return (
     <div className="brand-block">
-      <h1 className="brand">LuauBrain</h1>
+      <h1 className="brand"><img className="brand-logo" src="/logo.png" alt="" width={22} height={22} />LuauBrain</h1>
       <p className="brand-sub">
         {source ? <span>{source}</span> : <span className="fixture">datos de prueba (fixtures)</span>}
         <span className="dot" aria-hidden="true">·</span>

@@ -137,3 +137,18 @@ fn managed_project_and_create_file() {
     assert!(brain_indexer::create_file(&db, &p.id, "../evil.luau", "x").is_err());
     assert!(brain_indexer::create_file(&db, &p.id, "run.exe", "x").is_err());
 }
+
+#[test]
+fn large_scripts_up_to_50_mib() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = brain_memory::Database::open(dir.path().join("db.sqlite3")).unwrap();
+    let p = brain_indexer::create_managed_project_in(&db, "big", dir.path()).unwrap();
+    // ~3 MiB of real Luau: far above the old 64 KiB limit.
+    let body: String = (0..60_000).map(|i| format!("local function f{i}() return {i} end\n")).collect();
+    assert!(body.len() > 2 * 1024 * 1024);
+    let f = brain_indexer::create_file(&db, &p.id, "Big.luau", &body).unwrap();
+    assert_eq!(f.symbols.len(), 10_000, "symbols are capped per file; the whole file is still indexed");
+    assert!(brain_indexer::read_file(&db, &p.id, "Big.luau").unwrap().content.len() > 2 * 1024 * 1024);
+    let too_big = "x".repeat(50 * 1024 * 1024 + 1);
+    assert!(brain_indexer::create_file(&db, &p.id, "Huge.luau", &too_big).is_err());
+}

@@ -82,8 +82,8 @@ impl Visitor for Collector {
     }
 }
 pub fn analyze(code: &str) -> Result<Analysis> {
-    if code.len() > MAX_BODY_BYTES {
-        return Err(error("file_too_large", "Luau file exceeds 64KiB"));
+    if code.len() > MAX_FILE_BYTES {
+        return Err(error("file_too_large", "Luau file exceeds 50 MiB"));
     }
     let ast = full_moon::parse(code).map_err(|_| {
         error(

@@ -50,7 +50,7 @@ pub fn index(db: &Database, project_id: &str, cancel: &AtomicBool) -> Result<Ind
         .git_exclude(true)
         .require_git(false)
         .follow_links(false)
-        .max_filesize(Some(MAX_BODY_BYTES as u64));
+        .max_filesize(Some(MAX_FILE_BYTES as u64));
     for entry in walker.build() {
         if cancel.load(Ordering::Relaxed) {
             report.cancelled = true;
@@ -83,10 +83,10 @@ pub fn index(db: &Database, project_id: &str, cancel: &AtomicBool) -> Result<Ind
         use std::io::Read;
         let mut bytes = Vec::new();
         std::io::Read::by_ref(&mut file)
-            .take(MAX_BODY_BYTES as u64 + 1)
+            .take(MAX_FILE_BYTES as u64 + 1)
             .read_to_end(&mut bytes)
             .map_err(internal)?;
-        if bytes.len() > MAX_BODY_BYTES {
+        if bytes.len() > MAX_FILE_BYTES {
             report.skipped += 1;
             tx.execute(
                 "DELETE FROM code_files WHERE project_id=?1 AND path=?2",
@@ -386,8 +386,8 @@ pub fn create_file(db: &Database, project: &str, relative: &str, content: &str) 
     if relative.is_empty() || relative.len() > 1024 || !plain || excluded(rel) || !matches!(ext.as_str(), "luau" | "lua" | "md") {
         return Err(error("invalid_path", "Expected a new .luau, .lua or .md path inside the project"));
     }
-    if content.len() > MAX_BODY_BYTES {
-        return Err(error("invalid_input", "File too large (max 64 KiB)"));
+    if content.len() > MAX_FILE_BYTES {
+        return Err(error("invalid_input", "File too large (max 50 MiB)"));
     }
     let full = root.join(rel);
     let parent = full.parent().ok_or_else(|| error("invalid_path", "Invalid path"))?;
@@ -408,7 +408,7 @@ pub fn create_file(db: &Database, project: &str, relative: &str, content: &str) 
 
 pub fn read_file(db: &Database, project: &str, relative: &str) -> Result<FileContent> {
     let bytes = std::fs::read(safe_path(db, project, relative)?).map_err(internal)?;
-    if bytes.len() > MAX_BODY_BYTES {
+    if bytes.len() > MAX_FILE_BYTES {
         return Err(error("invalid_input", "File too large to edit"));
     }
     let hash = format!("{:x}", Sha256::digest(&bytes));
@@ -420,7 +420,7 @@ pub fn read_file(db: &Database, project: &str, relative: &str) -> Result<FileCon
 /// Saves only if the file on disk still has `expected_hash` (no lost external edits), then reindexes.
 pub fn save_file(db: &Database, project: &str, relative: &str, content: &str, expected_hash: &str) -> Result<FileContent> {
     let full = safe_path(db, project, relative)?;
-    if content.len() > MAX_BODY_BYTES {
+    if content.len() > MAX_FILE_BYTES {
         return Err(error("invalid_input", "File too large to save"));
     }
     let current = std::fs::read(&full).map_err(internal)?;

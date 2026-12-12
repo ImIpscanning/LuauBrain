@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 
 pub const SCHEMA_VERSION: u32 = 1;
 pub const MAX_BODY_BYTES: usize = 64 * 1024;
+/// Largest script/notes file LuauBrain indexes, opens or saves (50 MiB). Memories keep MAX_BODY_BYTES.
+pub const MAX_FILE_BYTES: usize = 50 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, thiserror::Error)]
 #[error("{code}: {message}")]

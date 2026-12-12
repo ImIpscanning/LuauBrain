@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/media/logo.png" alt="Logo de LuauBrain" width="120" />
+
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:030303,45:0B0B14,75:3B1F7A,100:0A0A12&height=230&section=header&text=LuauBrain&fontSize=66&fontColor=EDEDED&animation=fadeIn&fontAlignY=38&desc=Memoria%20local%20para%20Luau%20%C2%B7%20Universo%203D%20%C2%B7%20MCP&descAlignY=60&descSize=18" alt="LuauBrain" />
 
 <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&size=18&duration=2600&pause=950&color=A78BFA&center=true&vCenter=true&width=860&height=45&lines=Indexa.+Recuerda.+Conecta.+Explora.;Tus+scripts+Luau+como+un+universo+3D.;Un+solo+.exe%3A+app+%2B+servidor+MCP+local.;Sin+nube.+Sin+cuentas.+Todo+en+tu+PC." alt="Indexa. Recuerda. Conecta. Explora." />
@@ -14,9 +16,13 @@
 
 **Memoria local para tus proyectos Luau/Roblox, con un agujero negro 3D para explorarla y un servidor MCP para Claude Desktop y Claude Code.**
 
-[Descargar](https://github.com/ImIpscanning/LuauBrain/releases/latest) · [Release 0.2.0](https://github.com/ImIpscanning/LuauBrain/releases/tag/v0.2.0) · [Issues](https://github.com/ImIpscanning/LuauBrain/issues)
+[Descargar](https://github.com/ImIpscanning/LuauBrain/releases/latest) · [Release 0.2.1](https://github.com/ImIpscanning/LuauBrain/releases/tag/v0.2.1) · [Issues](https://github.com/ImIpscanning/LuauBrain/issues)
 
 </div>
+
+<p align="center">
+  <img src="docs/media/universo.jpg" alt="LuauBrain: tus scripts, funciones y memorias orbitando el agujero negro" width="100%" />
+</p>
 
 ---
 
@@ -24,7 +30,7 @@
 
 **LuauBrain** guarda en tu PC lo que aprendes de tus proyectos Luau: decisiones, errores, soluciones, snippets y el índice de tus scripts. Cada script y cada función se convierte en una estrella orbitando un agujero negro; Claude puede leer y guardar esas memorias a través de MCP.
 
-> **Versión de vista previa (0.2.0).** Funciona en Windows 10/11 x64. El instalador aún no está firmado y algunas partes (editor de archivos, Luau LSP) llegarán más adelante.
+> **Versión de vista previa (0.2.1).** Funciona en Windows 10/11 x64. El instalador aún no está firmado y algunas partes (editor de archivos, Luau LSP) llegarán más adelante.
 
 ---
 
@@ -65,7 +71,7 @@ Vista 2D de respaldo y ajustes de calidad gráfica
 
 ## Instalación
 
-1. Descarga **`LuauBrain_0.2.0_x64-setup.exe`** desde [Releases](https://github.com/ImIpscanning/LuauBrain/releases/latest).
+1. Descarga **`LuauBrain_0.2.1_x64-setup.exe`** desde [Releases](https://github.com/ImIpscanning/LuauBrain/releases/latest).
 2. Si SmartScreen avisa (instalador sin firmar): **Más información → Ejecutar de todas formas**.
 3. Abre **LuauBrain** desde el menú Inicio.
 
@@ -144,7 +150,7 @@ luaubrain export PROJECT_UUID "C:\Backups\memorias.json"
 
 ## Documentación
 
-[Contratos](docs/CONTRACTS.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Estado](docs/STATUS.md) · [Mediciones](docs/BENCHMARKS.md) · [Notas de la 0.2.0](docs/releases/v0.2.0.md) · [Qué falta](docs/TODO.md)
+[Contratos](docs/CONTRACTS.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Estado](docs/STATUS.md) · [Mediciones](docs/BENCHMARKS.md) · [Notas de la 0.2.1](docs/releases/v0.2.1.md) · [Qué falta](docs/TODO.md)
 
 ## Créditos
 
