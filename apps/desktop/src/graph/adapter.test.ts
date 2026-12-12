@@ -23,7 +23,10 @@ describe('adaptGraph', () => {
   it('orders nodes by id, dedupes edges and drops self loops and dangling ends', () => {
     const r = adaptGraph(graph, { groupBy: 'project', projects: [{ id: 'p1', name: 'One', root: '', created_at: '', index_state: 'ready' }] });
     expect(r.source.map(n => n.id)).toEqual(['a', 'b', 'c', 'd']);
-    expect(r.map.edges).toEqual([[0, 1], [2, 0]]);
+    // [2, 3]: d has no relation, so it gets a membership line to c, the hub of its project.
+    expect(r.map.edges).toEqual([[0, 1], [2, 0], [2, 3]]);
+    expect(r.sourceEdges).toHaveLength(2);
+    expect(neighboursOf(r, 3)).toEqual([]);
     expect(r.map.nodes[0]).toMatchObject({ title: 'A', region: 'One', path: 'a', degree: 2, color: FAMILY_COLORS.script });
     expect(r.map.nodes[2]!.region).toBe('p2');
     expect(Object.keys(r.map.regions).sort()).toEqual(['One', 'p2']);

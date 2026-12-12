@@ -70,6 +70,12 @@ export function adaptGraph(graph: Graph, options: AdaptOptions): AdaptedGraph {
   const groups = source.map(groupOf);
   const { regions, regionOf } = buildRegions(groups);
 
+  // Membership lines: a node with no real relation is drawn linked to its group's most connected node, so every
+  // project reads as one fan. Appended after the real edges and never listed as relations (no sourceEdges entry).
+  const hubOf = new Map<string, number>();
+  groups.forEach((g, i) => { const h = hubOf.get(g); if (h === undefined || deg[i]! > deg[h]!) hubOf.set(g, i); });
+  groups.forEach((g, i) => { const h = hubOf.get(g)!; if (deg[i] === 0 && h !== i) edges.push([h, i]); });
+
   return {
     map: {
       nodes: source.map((n, i) => ({
@@ -95,7 +101,7 @@ export function neighboursOf(adapted: AdaptedGraph, index: number): { node: Grap
   const out: { node: GraphNode; edge: GraphEdge }[] = [];
   adapted.map.edges.forEach(([a, b], k) => {
     const other = a === index ? b : b === index ? a : -1;
-    if (other >= 0) out.push({ node: adapted.source[other]!, edge: adapted.sourceEdges[k]! });
+    if (other >= 0 && k < adapted.sourceEdges.length) out.push({ node: adapted.source[other]!, edge: adapted.sourceEdges[k]! });
   });
   return out;
 }
