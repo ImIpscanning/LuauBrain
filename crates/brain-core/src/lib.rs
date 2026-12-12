@@ -37,9 +37,53 @@ pub fn data_path() -> Result<PathBuf> {
         }
         return Ok(path.join("brain.sqlite3"));
     }
-    directories::ProjectDirs::from("", "", "LuauBrain")
-        .map(|p| p.data_local_dir().join("brain.sqlite3"))
-        .ok_or_else(|| error("invalid_path", "Cannot locate user data directory"))
+    let legacy = directories::ProjectDirs::from("", "", "LuauBrain").map(|p| p.data_local_dir().to_path_buf());
+    // Windows: Documents, because Microsoft Store apps (Claude Desktop) virtualize AppData for the MCP
+    // processes they start, which would give the GUI and the MCP server two different databases.
+    let shared = cfg!(windows)
+        .then(|| directories::UserDirs::new().and_then(|u| u.document_dir().map(|d| d.join("LuauBrain").join("data"))))
+        .flatten();
+    let dir = match (shared, legacy) {
+        (Some(shared), legacy) => {
+            if let Some(legacy) = legacy {
+                migrate_data_dir(&legacy, &shared);
+            }
+            shared
+        }
+        (None, Some(legacy)) => legacy,
+        (None, None) => return Err(error("invalid_path", "Cannot locate user data directory")),
+    };
+    Ok(dir.join("brain.sqlite3"))
+}
+
+/// One-time copy of an existing database (with WAL files) into the new data directory. Never overwrites.
+pub fn migrate_data_dir(from: &std::path::Path, to: &std::path::Path) {
+    let db = "brain.sqlite3";
+    if to.join(db).exists() || !from.join(db).is_file() || std::fs::create_dir_all(to).is_err() {
+        return;
+    }
+    for name in [db, "brain.sqlite3-wal", "brain.sqlite3-shm"] {
+        if from.join(name).is_file() {
+            let _ = std::fs::copy(from.join(name), to.join(name));
+        }
+    }
+}
+
+#[cfg(test)]
+mod data_dir_tests {
+    #[test]
+    fn migrates_once_without_overwriting() {
+        let t = std::env::temp_dir().join(format!("lb-mig-{}", super::id()));
+        let (old, new) = (t.join("old"), t.join("new"));
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("brain.sqlite3"), "v1").unwrap();
+        super::migrate_data_dir(&old, &new);
+        assert_eq!(std::fs::read_to_string(new.join("brain.sqlite3")).unwrap(), "v1");
+        std::fs::write(old.join("brain.sqlite3"), "v2").unwrap();
+        super::migrate_data_dir(&old, &new);
+        assert_eq!(std::fs::read_to_string(new.join("brain.sqlite3")).unwrap(), "v1");
+        let _ = std::fs::remove_dir_all(t);
+    }
 }
 pub fn validate_id(value: &str) -> Result<()> {
     uuid::Uuid::parse_str(value)

@@ -85,17 +85,7 @@ Reinicia Claude y pídele que recuerde
 
 El servidor MCP va dentro del programa: `LuauBrain.exe --mcp` (STDIO, sin red).
 
-> **Claude Desktop de Microsoft Store:** ejecuta sus servidores MCP en un entorno aislado que redirige `%APPDATA%` y `%LOCALAPPDATA%`. Para que la app y Claude compartan los mismos datos, deja `LuauBrain.exe` y los datos fuera de `AppData` y fija la carpeta con `LUAUBRAIN_DATA_DIR`:
->
-> ```json
-> "luaubrain": {
->   "command": "C:\\Users\\TU_USUARIO\\Documents\\LuauBrain\\LuauBrain.exe",
->   "args": ["--mcp"],
->   "env": { "LUAUBRAIN_DATA_DIR": "C:\\Users\\TU_USUARIO\\Documents\\LuauBrain\\data" }
-> }
-> ```
->
-> El archivo de configuración de esa versión está en `%LOCALAPPDATA%\Claude-Data\claude_*\claude_desktop_config.json`. Define también `LUAUBRAIN_DATA_DIR` como variable de entorno de usuario para que la app use la misma carpeta.
+> La app y Claude usan siempre la misma base de datos: en Windows vive en `Documents\LuauBrain\data` (no en `AppData`, que Claude Desktop de Microsoft Store aísla), y «Conectar LuauBrain» guarda esa carpeta en la configuración de Claude como `LUAUBRAIN_DATA_DIR`.
 
 | Cliente | Cómo |
 |---|---|
@@ -124,7 +114,7 @@ Añade `--project UUID` después de `--mcp` para limitar el acceso a un solo pro
 | `crates/brain-cli` | Línea de comandos `luaubrain` |
 | `apps/desktop` | App Tauri 2 + React con el motor Black Hole |
 
-Datos: `%LOCALAPPDATA%\LuauBrain\data\brain.sqlite3`. Desinstalar no los borra. `LUAUBRAIN_DATA_DIR` (ruta absoluta) usa otra carpeta.
+Datos: `Documents\LuauBrain\data\brain.sqlite3` en Windows (antes `%LOCALAPPDATA%\LuauBrain\data`; se copian solos la primera vez). Desinstalar no los borra. `LUAUBRAIN_DATA_DIR` (ruta absoluta) usa otra carpeta.
 
 ---
 

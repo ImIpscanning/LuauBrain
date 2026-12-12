@@ -71,7 +71,10 @@ fn edit(client: &str, f: impl FnOnce(&mut Map<String, Value>)) -> Result<()> {
 
 fn luaubrain_entry(client: &str) -> Result<Value> {
     let exe = std::env::current_exe().map_err(|e| error("io_error", e.to_string()))?;
-    let mut entry = json!({"command": exe.display().to_string(), "args": ["--mcp"]});
+    // Pin the data folder so Claude's MCP process and this app always open the same database.
+    let data = brain_core::data_path()?;
+    let data_dir = data.parent().unwrap_or(&data).display().to_string();
+    let mut entry = json!({"command": exe.display().to_string(), "args": ["--mcp"], "env": {"LUAUBRAIN_DATA_DIR": data_dir}});
     if client == "claude_code" {
         entry["type"] = json!("stdio");
     }
