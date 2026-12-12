@@ -22,6 +22,7 @@ Estado al 2026-12-11. Revisado sobre `main` (núcleo Rust, app Tauri, MCP, docs 
 - [ ] **Luau LSP real**: hoy solo hay errores de sintaxis (full_moon). Tipos, autocompletado e ir a definición necesitan `luau-lsp` como proceso aparte y un puente LSP ↔ Monaco.
 - [ ] **Instalador firmado**: SmartScreen avisa. Requiere certificado de firma de código.
 - [ ] **Probar en otro PC / Windows 11** e instalación limpia (WebView2, rutas por defecto).
+- [ ] **Datos compartidos con Claude Desktop de Store automáticos**: hoy hay que mover el `.exe` y los datos fuera de `AppData` y fijar `LUAUBRAIN_DATA_DIR` a mano (ver README). «Conectar LuauBrain» debería hacerlo solo: escribir `env.LUAUBRAIN_DATA_DIR`, usar una ruta no virtualizada y avisar si la app y el MCP ven bases de datos distintas.
 - [ ] **Estado MCP en vivo**: la app solo sabe si está «registrado», no si Claude está conectado ahora.
 - [ ] **Avisar al reconectar**: si el `.exe` se mueve (por ejemplo al instalarlo), hay que pulsar «Actualizar LuauBrain» a mano.
 
