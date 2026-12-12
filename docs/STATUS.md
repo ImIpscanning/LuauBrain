@@ -50,3 +50,7 @@ Se conservaron shell, vistas, tests y motor adaptado MIT. Se corrigieron envelop
 - Subida: selector de proyecto en Scripts, resumen y motivo de cada rechazo, arrastrar y soltar en toda la ventana (`dragDropEnabled: false`).
 - Rendimiento: SQLite `synchronous=NORMAL` (seguro con WAL), `temp_store=MEMORY`, caché de 16 MB; sentencia preparada una vez en `overview`; animaciones CSS solo con opacity/transform.
 - Pruebas: cargo test, smoke MCP 22 herramientas, typecheck, lint, vitest; verificación visual con Playwright (fixtures) y en la app real. Pendiente revisión de Codex: cambios integrados directamente en `main`.
+
+## Claude 2026-12-12 — rendimiento (v0.2.8)
+
+Medido por CDP en la app real (Intel UHD 630, 1280x800 @125%): comandos Rust 4–8 ms; pausado 60 fps. Causas: oscilación de `renderScale` (reasignación de canvas, tareas largas de 50–70 ms), stage 2×245 px más ancho que la ventana, ray-march de la lente con zoom y cielo WebGL. Cambios en blackhole.js/accretion.js/sky.js/app.css documentados en NOTICE.md.

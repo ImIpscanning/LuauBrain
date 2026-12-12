@@ -27,3 +27,7 @@ LuauBrain changes:
 - LuauBrain: groups are separate spiral arms with gaps instead of overlapping wedges (blackhole.js setGraph).
 - LuauBrain: compact arms (capped span, tighter radius), brighter page links, travelling lights on every link first (blackhole.js).
 - LuauBrain: onHover(index, {x, y}) option for the host's hover preview (blackhole.js).
+- LuauBrain: the travelling-lights layer renders at 1x device pixels (blackhole.js draw).
+- LuauBrain: sky redraws at 20 Hz (sky.js).
+- LuauBrain: adaptive render scale uses 4 fixed levels with long settle times (fewer canvas reallocations, no stutter).
+- LuauBrain: fewer lens ray-march steps when zoomed in; sky at 15 Hz; 5 render-scale levels.

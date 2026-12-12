@@ -397,10 +397,12 @@ export function createBlackHole(container, graph, options = {}) {
     const camera = {width, height, cy: Math.cos(view.yaw), sy: Math.sin(view.yaw),
                     cp: Math.cos(view.pitch), sp: Math.sin(view.pitch)};
     skyCanvas.hidden = !skyRenderer?.(camera);
-    if (signalCanvas.width !== pxWidth || signalCanvas.height !== pxHeight) {
-      signalCanvas.width = pxWidth;
-      signalCanvas.height = pxHeight;
-      signalCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // LuauBrain: travelling lights are soft glow, so their layer renders at 1x even on 125-150% displays.
+    const sdpr = Math.min(dpr, 1), sw = Math.round(width * sdpr), sh = Math.round(height * sdpr);
+    if (signalCanvas.width !== sw || signalCanvas.height !== sh) {
+      signalCanvas.width = sw;
+      signalCanvas.height = sh;
+      signalCtx.setTransform(sdpr, 0, 0, sdpr, 0, 0);
     }
     const points = nodes.map((node, i) => {
       const point = projectPagePosition(i, camera);
@@ -558,7 +560,7 @@ export function createBlackHole(container, graph, options = {}) {
 
   // Light beads on links, and comets on wide orbits around the outside.
   function drawMotion(camera, points, ideaPoints, visibility) {
-    const scale = win.devicePixelRatio || 1;
+    const scale = Math.min(win.devicePixelRatio || 1, 1);
     signalCtx.clearRect(0, 0, signalCanvas.width / scale, signalCanvas.height / scale);
     signalCtx.globalCompositeOperation = 'lighter';
     signalCtx.fillStyle = '#ffffff';
@@ -821,20 +823,24 @@ export function createBlackHole(container, graph, options = {}) {
   }
   // LuauBrain: dynamic resolution. Zooming in makes the ray-marched disk cover the whole screen;
   // instead of dropping to ~10 fps, the lens pass renders at a lower scale and recovers when it is cheap again.
-  let frameMs = 16.7, lastDrawnAt = null, settle = 0;
+  let frameMs = 16.7, lastDrawnAt = null, settle = 0, holdUp = 0;
   function adaptRenderScale(now) {
     if (lastDrawnAt !== null) {
       const dt = now - lastDrawnAt;
       if (dt < 250) frameMs += (dt - frameMs) * .15; // ignore pauses (hidden window, debugger)
     }
     lastDrawnAt = now;
+    if (holdUp > 0) holdUp--;
     if (settle > 0) { settle--; return; } // let the average reflect the last change before acting again
+    // Few fixed levels and long settle times: every change resizes the WebGL canvases (texture reallocation,
+    // a 50-70 ms hitch on integrated GPUs), so the old 5% steps caused the stutter they meant to avoid.
     const target = frameBudget || 1000 / 60;
-    const s = scene.renderScale;
-    // Drop fast when slow (bigger step the slower it is); climb back slowly only when clearly fast.
-    const next = frameMs > target * 1.15 ? Math.max(.25, s - (frameMs > target * 1.8 ? .1 : .05))
-      : frameMs < target * 1.04 ? Math.min(1, s + .05) : s;
-    if (next !== s) { scene.renderScale = Math.round(next * 20) / 20; settle = next < s ? 8 : 30; }
+    const levels = [1, .8, .6, .45, .35];
+    const at = Math.max(0, levels.findIndex(l => l <= scene.renderScale + 1e-6));
+    // Going down may happen every ~45 frames; going up waits ~5 s after any change, so it cannot ping-pong.
+    const next = frameMs > target * 1.35 && at < levels.length - 1 ? at + 1
+      : frameMs < target * 1.08 && at > 0 && holdUp === 0 ? at - 1 : at;
+    if (next !== at) { scene.renderScale = levels[next]; frameMs = target; settle = 45; holdUp = 300; }
   }
   function step(now) {
     // Under a glass sheet the map keeps moving at up to 30 fps: the blur behind the sheet costs a full-screen pass.
