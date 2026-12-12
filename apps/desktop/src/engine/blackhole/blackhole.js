@@ -796,9 +796,17 @@ export function createBlackHole(container, graph, options = {}) {
     onFps?.(Math.round(fpsMeter.frames * 1000 / (now - fpsMeter.since)));
     fpsMeter.frames = 0; fpsMeter.since = now;
   }
+  let frameErrors = 0;
   function animate(now) {
     if (destroyed) return;
-    if (frameBudget && now - lastFrameAt < frameBudget - 1) { frameId = win.requestAnimationFrame(animate); return; }
+    // LuauBrain: always schedule the next frame, so one failing draw (e.g. a lost WebGL context)
+    // cannot stop the animation forever.
+    frameId = win.requestAnimationFrame(animate);
+    try { step(now); frameErrors = 0; }
+    catch (error) { if (frameErrors++ === 0) console.error('Black Hole frame failed; retrying', error); }
+  }
+  function step(now) {
+    if (frameBudget && now - lastFrameAt < frameBudget - 1) return;
     lastFrameAt = now;
     countFrame(now);
     if (cameraMove) {
@@ -826,7 +834,6 @@ export function createBlackHole(container, graph, options = {}) {
     } else {
       lastTick = null;
     }
-    frameId = win.requestAnimationFrame(animate);
   }
 
   setGraph(graph);

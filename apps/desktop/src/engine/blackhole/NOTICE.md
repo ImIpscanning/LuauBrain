@@ -17,6 +17,7 @@ LuauBrain changes:
   1x DPR, `low` like medium with the lens at 0.7x DPR and fewer light beads) and `options.maxFps` (frame cap).
 - LuauBrain: `options.reducedMotion` (boolean) overrides the OS prefers-reduced-motion query.
 - LuauBrain: idle spin raised from 0.035 to 0.06 rad/s and node drift from 0.003 to 0.009 for a livelier map.
+- LuauBrain: the frame loop reschedules before drawing and survives a failing frame, so the animation never stops after an error.
 - `lensing.js`: reads `scene.lensDprCap` instead of the fixed 1.5 DPR cap.
 - `blackhole.js`: region hub counts say "nodos" (Spanish UI) instead of "pages".
 - Attribution headers added to each file.
