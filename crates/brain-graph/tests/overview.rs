@@ -14,3 +14,16 @@ fn overview_marks_syntax_errors_duplicates_and_dates() {
     assert!(g.edges.iter().any(|e| e.kind == "duplicate"));
     assert!(g.nodes.iter().all(|n| n.created_at.is_some()));
 }
+
+#[test]
+fn every_script_gets_a_star_before_functions_fill_the_cap() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = brain_memory::Database::open(dir.path().join("db.sqlite3")).unwrap();
+    let p = brain_indexer::create_managed_project_in(&db, "g", dir.path()).unwrap();
+    let many: String = (0..50).map(|i| format!("local function f{i}() end\n")).collect();
+    brain_indexer::create_file(&db, &p.id, "A_Big.luau", &many).unwrap();
+    brain_indexer::create_file(&db, &p.id, "Z_Hub.lua", "local function hub() end\n").unwrap();
+    let g = brain_graph::overview(&db, Some(p.id.clone()), 10).unwrap();
+    assert!(g.nodes.iter().any(|n| n.label == "Z_Hub.lua"), "the last script is still searchable");
+    assert!(g.nodes.len() <= 10);
+}

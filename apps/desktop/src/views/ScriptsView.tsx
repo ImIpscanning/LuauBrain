@@ -80,6 +80,15 @@ export function ScriptsView() {
     return onDrop(flush);
   }, [projectId]);
 
+  // Choosing a project shows its script right away (first .luau/.lua, else the first file).
+  useEffect(() => {
+    const list = files.data;
+    if (path || !list?.length) return;
+    const first = list.find(f => /\.luau?$/i.test(f)) ?? list[0];
+    if (first) void open(first, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [files.data, path]);
+
   const save = async () => {
     if (!backend || !projectId || !file || !dirty || saving) return;
     setSaving(true); setError(null);

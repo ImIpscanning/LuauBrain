@@ -196,7 +196,9 @@ fn add_code_nodes(
     let edge = |source: String, target: String, kind: &str, provenance: &str| Edge {
         source, target, kind: kind.into(), provenance: provenance.into(), confidence: 1.0,
     };
-    for (project_id, path, analysis) in &rows {
+    for (i, (project_id, path, analysis)) in rows.iter().enumerate() {
+        // Every script keeps its own star: functions only use what is left after the remaining files.
+        let reserve = rows.len() - i - 1;
         if nodes.len() >= cap {
             truncated = true;
             break;
@@ -215,7 +217,7 @@ fn add_code_nodes(
                 continue;
             }
             let Some(name) = sym["name"].as_str() else { continue };
-            if nodes.len() >= cap {
+            if nodes.len() + reserve >= cap {
                 truncated = true;
                 break;
             }
