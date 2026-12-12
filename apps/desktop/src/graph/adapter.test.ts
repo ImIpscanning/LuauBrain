@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Graph } from '../api/contracts';
-import { adaptGraph, neighboursOf } from './adapter';
+import { adaptGraph, ERROR_RED, neighboursOf } from './adapter';
 import { FAMILY_COLORS, familyOf } from './palette';
 
 const graph: Graph = {
@@ -61,5 +61,13 @@ describe('palette', () => {
     expect(familyOf('note')).toBe('doc');
     expect(familyOf('decision')).toBe('memory');
     expect(familyOf('decision', 'archived')).toBe('archived');
+  });
+});
+
+describe('error highlighting', () => {
+  it('paints scripts with syntax errors red', () => {
+    const r = adaptGraph({ nodes: [{ id: 'x', project_id: 'p', kind: 'code', label: 'X', weight: 1, errors: 2 }, { id: 'y', project_id: 'p', kind: 'code', label: 'Y', weight: 1 }], edges: [] }, { groupBy: 'project' });
+    expect(r.map.nodes[0]!.color).toBe(ERROR_RED);
+    expect(r.map.nodes[1]!.color).not.toBe(ERROR_RED);
   });
 });

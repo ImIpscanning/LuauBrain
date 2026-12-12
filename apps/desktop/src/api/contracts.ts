@@ -59,6 +59,12 @@ export interface GraphNode {
   kind: GraphNodeKind;
   label: string;
   weight: number;
+  /** RFC3339: memory creation or the script's last modification. */
+  created_at?: string;
+  /** Syntax errors in the script. */
+  errors?: number;
+  /** Other functions with the same body. */
+  duplicates?: number;
 }
 
 export interface GraphEdge {

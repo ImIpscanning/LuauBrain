@@ -16,7 +16,7 @@
 
 **Memoria local para tus proyectos Luau/Roblox, con un agujero negro 3D para explorarla y un servidor MCP para Claude Desktop y Claude Code.**
 
-[Descargar](https://github.com/ImIpscanning/LuauBrain/releases/latest) · [Release 0.2.6](https://github.com/ImIpscanning/LuauBrain/releases/tag/v0.2.6) · [Issues](https://github.com/ImIpscanning/LuauBrain/issues)
+[Descargar](https://github.com/ImIpscanning/LuauBrain/releases/latest) · [Release 0.2.7](https://github.com/ImIpscanning/LuauBrain/releases/tag/v0.2.7) · [Issues](https://github.com/ImIpscanning/LuauBrain/issues)
 
 </div>
 
@@ -30,7 +30,7 @@
 
 **LuauBrain** guarda en tu PC lo que aprendes de tus proyectos Luau: decisiones, errores, soluciones, snippets y el índice de tus scripts. Cada script y cada función se convierte en una estrella orbitando un agujero negro; Claude puede leer y guardar esas memorias a través de MCP.
 
-> **Versión de vista previa (0.2.6).** Funciona en Windows 10/11 x64. El instalador aún no está firmado y el Luau LSP completo (tipos, autocompletado) llegará más adelante; hoy el editor marca errores de sintaxis.
+> **Versión de vista previa (0.2.7).** Funciona en Windows 10/11 x64. El instalador aún no está firmado y el Luau LSP completo (tipos, autocompletado) llegará más adelante; hoy el editor marca errores de sintaxis.
 
 ---
 
@@ -40,6 +40,8 @@
 Universo 3D: lente gravitacional, disco de acreción, órbitas y cometas
 Cada proyecto es un brazo propio del universo, con su nombre y sus líneas
 Vista previa del código al pasar el ratón por una estrella
+Línea de tiempo, scripts con errores en rojo y funciones duplicadas
+Botón «Explicar con Claude» en cada nodo
 Scripts .luau / .lua y sus funciones como nodos del mapa
 Editor Monaco: colores Lua/Luau, errores de sintaxis, funciones, Ctrl+S seguro
 Crear, subir o arrastrar scripts (hasta 50 MB por archivo)
@@ -76,7 +78,7 @@ Vista 2D de respaldo y ajustes de calidad gráfica
 
 ## Instalación
 
-1. Descarga **`LuauBrain_0.2.6_x64-setup.exe`** desde [Releases](https://github.com/ImIpscanning/LuauBrain/releases/latest).
+1. Descarga **`LuauBrain_0.2.7_x64-setup.exe`** desde [Releases](https://github.com/ImIpscanning/LuauBrain/releases/latest).
 2. Si SmartScreen avisa (instalador sin firmar): **Más información → Ejecutar de todas formas**.
 3. Abre **LuauBrain** desde el menú Inicio.
 
@@ -180,7 +182,7 @@ luaubrain export PROJECT_UUID "C:\Backups\memorias.json"
 
 ## Documentación
 
-[Contratos](docs/CONTRACTS.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Estado](docs/STATUS.md) · [Mediciones](docs/BENCHMARKS.md) · [Notas de la 0.2.6](docs/releases/v0.2.6.md) · [Qué falta](docs/TODO.md)
+[Contratos](docs/CONTRACTS.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Estado](docs/STATUS.md) · [Mediciones](docs/BENCHMARKS.md) · [Notas de la 0.2.7](docs/releases/v0.2.7.md) · [Qué falta](docs/TODO.md)
 
 ## Créditos
 

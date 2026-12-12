@@ -1,7 +1,7 @@
 // The always-on universe: full-screen map, bottom control pill and the "Nodos" side panel,
 // laid out exactly like the prototype (stage + .toolbar + aside#panel).
 import {
-  Box, Crosshair, ExternalLink, Layers, Maximize2, Minimize2, Minus, Pause, Play, Plus, RotateCcw, Sparkles, X,
+  Box, Copy, Crosshair, ExternalLink, History, Layers, Maximize2, Minimize2, Minus, Pause, Play, Plus, RotateCcw, Sparkles, X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supportsWebGL2 } from '../engine/blackhole/blackhole.js';
@@ -43,9 +43,28 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
 
   const graphQ = useQuery(b => b.getGraph({ projectId,focusId,limit:100 }), [projectId,focusId]);
   const projectsQ = useQuery(b => b.listProjects(), []);
-  const adapted = useMemo(() => graphQ.data && adaptGraph(graphQ.data, {
+  // Timeline: every distinct day with a dated node; `until` = null shows everything.
+  const days = useMemo(() => [...new Set((graphQ.data?.nodes ?? []).flatMap(n => n.created_at ? [n.created_at.slice(0, 10)] : []))].sort(), [graphQ.data]);
+  const [until, setUntil] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => setUntil(u => {
+      const next = (u ?? -1) + 1;
+      if (next >= days.length - 1) { setPlaying(false); return null; }
+      return next;
+    }), Math.max(250, 6000 / Math.max(1, days.length)));
+    return () => clearInterval(timer);
+  }, [playing, days.length]);
+  const shown = useMemo(() => {
+    if (!graphQ.data || until === null || !days[until]) return graphQ.data;
+    const limit = days[until]!;
+    return { ...graphQ.data, nodes: graphQ.data.nodes.filter(n => !n.created_at || n.created_at.slice(0, 10) <= limit) };
+  }, [graphQ.data, until, days]);
+  const adapted = useMemo(() => shown && adaptGraph(shown, {
     groupBy, families, maxNodes: settings.maxNodes, projects: projectsQ.data,
-  }), [graphQ.data, groupBy, families, settings.maxNodes, projectsQ.data]);
+  }), [shown, groupBy, families, settings.maxNodes, projectsQ.data]);
+  const [copied, setCopied] = useState(false);
   const counts = useMemo(() => {
     const c = Object.fromEntries(FAMILIES.map(f => [f, 0])) as Record<NodeFamily, number>;
     graphQ.data?.nodes.forEach(n => { c[familyOf(n.kind)]++; });
@@ -148,6 +167,16 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
         </div>
       )}
 
+      {days.length > 1 && !overlayOpen && (
+        <div className="timeline" role="group" aria-label="Línea de tiempo">
+          <button aria-label={playing ? 'Pausar línea de tiempo' : 'Reproducir cómo creció el universo'} title={playing ? 'Pausar' : 'Reproducir cómo creció el universo'}
+            onClick={() => { if (!playing && until === null) setUntil(0); setPlaying(p => !p); }}>{playing ? <Pause /> : <History />}</button>
+          <input type="range" min={0} max={days.length - 1} value={until ?? days.length - 1} aria-label="Fecha"
+            onChange={e => { setPlaying(false); const v = Number(e.target.value); setUntil(v >= days.length - 1 ? null : v); }} />
+          <span className="timeline-date">{until === null ? 'Hoy' : new Date(days[until]! + 'T12:00:00').toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+        </div>
+      )}
+
       {hasNodes && panelOpen && !overlayOpen && (
         <aside className={`side${node ? ' reading' : ''}`} aria-label="Nodos">
           <div className="panel-top">
@@ -190,8 +219,15 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
                 {(familyOf(node.kind) === 'memory' || node.kind === 'solution' || node.kind === 'error') && (
                   <button className="link-btn" onClick={() => go('memory', node.id)}><ExternalLink />Abrir memoria</button>
                 )}
+                <button className="link-btn" title="Copia una petición para pegarla en Claude (usa el MCP de LuauBrain)" onClick={() => {
+                  const what = familyOf(node.kind) === 'memory' ? 'la memoria' : node.kind === 'function' ? 'la función' : 'el script';
+                  void navigator.clipboard.writeText(`Usa LuauBrain para explicarme ${what} «${node.label}» del proyecto «${projectName(node.project_id)}»: qué hace, de qué depende, qué otros scripts lo usan y qué errores o mejoras ves. No ejecutes nada.`)
+                    .then(() => { setCopied(true); setTimeout(() => setCopied(false), 2200); });
+                }}><Copy />{copied ? 'Copiado: pégalo en Claude' : 'Explicar con Claude'}</button>
                 <button className="link-btn" onClick={() => setSelectedId(null)}>Cerrar</button>
               </div>
+              {(node.errors ?? 0) > 0 && <p className="node-flag error">{node.errors} {node.errors === 1 ? 'error' : 'errores'} de sintaxis en este script.</p>}
+              {(node.duplicates ?? 0) > 0 && <p className="node-flag dup">Esta función está repetida en {node.duplicates} {node.duplicates === 1 ? 'otro sitio' : 'otros sitios'} (mira sus conexiones «duplicate»).</p>}
               <h3>Conexiones</h3>
               <ul className="neighbors">
                 {links.length === 0 && <li className="notice">Sin conexiones en este subgrafo.</li>}

@@ -1,6 +1,6 @@
 # LuauBrain — qué falta
 
-Estado al 2026-12-12 (v0.2.6). Revisado sobre `main` (núcleo Rust, app Tauri, MCP, docs y CI).
+Estado al 2026-12-12 (v0.2.7). Revisado sobre `main` (núcleo Rust, app Tauri, MCP, docs y CI).
 
 ## Hecho
 
@@ -14,7 +14,8 @@ Estado al 2026-12-12 (v0.2.6). Revisado sobre `main` (núcleo Rust, app Tauri, M
 - `require` entre scripts: por ruta y, si no, por nombre de módulo único (confianza 0,7, marcado `inferred`).
 - Proyectos gestionados sin rutas (`Documents\LuauBrain\proyectos`), crear, subir y arrastrar scripts (hasta 50 MB), con motivo claro de cada rechazo.
 - Universo: un brazo compacto por proyecto, líneas con luz viajando, vista previa del código al pasar el ratón, movimiento continuo y resolución dinámica (50–60 fps con zoom).
-- Release v0.2.6 con instalador NSIS (solo se mantiene la última versión publicada).
+- Línea de tiempo, scripts con errores de sintaxis en rojo (y ya indexados), funciones duplicadas y «Explicar con Claude».
+- Release v0.2.7 con instalador NSIS (solo se mantiene la última versión publicada).
 
 ## Falta
 
@@ -49,8 +50,6 @@ Estado al 2026-12-12 (v0.2.6). Revisado sobre `main` (núcleo Rust, app Tauri, M
 ## Ideas
 
 - Sincronización en vivo con Roblox Studio (vía `roblox-mcp`): ver en el universo los scripts del juego abierto.
-- Línea de tiempo: reproducir cómo creció el universo (scripts y memorias por fecha).
-- Mapa de calor de errores: estrellas que más aparecen en `error_recall` brillan en rojo.
-- Detección de código duplicado entre scripts (misma función en varios archivos).
 - Exportar una captura o un vídeo corto del universo de un proyecto.
-- «Explicar este script» con Claude desde la vista previa (usando el MCP, sin ejecutar nada).
+- Fecha real de creación de cada script (hoy la línea de tiempo usa la última modificación del archivo).
+- Herramienta MCP `code_duplicates` para que Claude liste las funciones repetidas.

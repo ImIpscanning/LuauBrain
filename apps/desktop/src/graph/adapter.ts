@@ -25,6 +25,8 @@ export interface AdaptedGraph {
   hidden: number;
 }
 
+export const ERROR_RED = '#ff4d5e';
+
 const FAMILY_NAMES: Record<NodeFamily, string> = {
   script: 'Scripts', code: 'Código', solution: 'Soluciones', error: 'Errores', doc: 'Docs', memory: 'Memoria', archived: 'Archivo',
 };
@@ -84,7 +86,8 @@ export function adaptGraph(graph: Graph, options: AdaptOptions): AdaptedGraph {
         path: n.id,
         degree: deg[i]!,
         category: n.kind,
-        color: colorOf(n.kind),
+        // Scripts with syntax errors glow red so they stand out in the universe.
+        color: n.errors ? ERROR_RED : colorOf(n.kind),
       })),
       edges,
       regions,

@@ -9,3 +9,8 @@ brain-memory.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 rusqlite.workspace = true
+time.workspace = true
+
+[dev-dependencies]
+brain-indexer.workspace = true
+tempfile.workspace = true

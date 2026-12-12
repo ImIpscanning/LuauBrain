@@ -397,3 +397,13 @@ aside.side.reading { width: min(420px, calc(100% - 40px)); }
 .hover-preview .ln { display: inline-block; width: 34px; color: #6b6880; user-select: none; }
 .hover-preview p { margin: 0; font-size: 12px; white-space: pre-wrap; color: var(--text-2); }
 :root[data-motion="reduce"] .hover-preview, :root[data-motion="reduce"] .drop-hint { animation: none; }
+.timeline { position: absolute; left: 50%; bottom: 82px; z-index: 3; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); backdrop-filter: blur(18px); animation: emerge .4s var(--ease) both; }
+.timeline button { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); cursor: pointer; }
+.timeline button:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+.timeline button svg { width: 15px; height: 15px; }
+.timeline input[type="range"] { width: 260px; accent-color: #a78bfa; }
+.timeline-date { min-width: 92px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.node-flag { margin: 10px 0 0; padding: 8px 10px; border-radius: 10px; font-size: 12px; }
+.node-flag.error { border: 1px solid rgba(255, 77, 94, .35); background: rgba(255, 77, 94, .08); color: #ffb3bb; }
+.node-flag.dup { border: 1px solid rgba(167, 139, 250, .35); background: rgba(167, 139, 250, .08); color: #d9ccff; }
+:root[data-motion="reduce"] .timeline { animation: none; }

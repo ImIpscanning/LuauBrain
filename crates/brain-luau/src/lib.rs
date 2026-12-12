@@ -14,6 +14,9 @@ pub struct Analysis {
     pub symbols: Vec<Symbol>,
     pub requires: Vec<RequireRef>,
     pub references_are_inferred: bool,
+    /// Syntax errors found; the file is still indexed with whatever could be parsed.
+    #[serde(default)]
+    pub syntax_errors: usize,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RequireRef {
@@ -85,20 +88,19 @@ pub fn analyze(code: &str) -> Result<Analysis> {
     if code.len() > MAX_FILE_BYTES {
         return Err(error("file_too_large", "Luau file exceeds 50 MiB"));
     }
-    let ast = full_moon::parse(code).map_err(|_| {
-        error(
-            "parse_error",
-            "Invalid or unsupported Luau syntax; file was not indexed",
-        )
-    })?;
+    // Tolerant parse: a script with a syntax error is still indexed (its parsable part) and reports the count,
+    // instead of silently disappearing from LuauBrain.
+    let result = full_moon::parse_fallible(code, full_moon::LuaVersion::luau());
+    let syntax_errors = result.errors().len();
     let mut collector = Collector::default();
-    collector.visit_ast(&ast);
+    collector.visit_ast(result.ast());
     // Calls are confirmed syntactically. Runtime targets and shadowed `require` are unresolved.
     let inferred = !collector.requires.is_empty();
     Ok(Analysis {
         symbols: collector.symbols,
         requires: collector.requires,
         references_are_inferred: inferred,
+        syntax_errors,
     })
 }
 #[cfg(test)]
@@ -115,7 +117,8 @@ mod tests {
         assert!(a.symbols.iter().any(|s| s.name == "id"));
         assert!(a.symbols.iter().any(|s| s.name == "Foo:bar"));
         assert!(analyze("local x = if true then 1 else 2\nx += 1\n").is_ok());
-        assert!(analyze("local function broken(").is_err());
+        assert!(analyze("local function broken(").unwrap().syntax_errors > 0);
+        assert_eq!(analyze("local function ok() end").unwrap().syntax_errors, 0);
     }
     #[test]
     fn requires_are_ast_calls_and_never_executed() {

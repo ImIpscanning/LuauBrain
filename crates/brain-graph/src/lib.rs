@@ -2,7 +2,7 @@ use brain_core::*;
 use brain_memory::Database;
 use rusqlite::params;
 use serde::Serialize;
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 #[derive(Debug, Serialize)]
 pub struct Edge {
     pub source: String,
@@ -17,6 +17,21 @@ pub struct Node {
     pub project_id: String,
     pub kind: MemoryKind,
     pub label: String,
+    /// Memory creation time, or the file's last modification for code (RFC3339). Drives the timeline.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
+    /// Syntax errors in the script (0 = none). Scripts with errors are drawn red.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub errors: u32,
+    /// Other functions with the same body (normalised whitespace), anywhere in the scope.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub duplicates: u32,
+}
+fn is_zero(n: &u32) -> bool { *n == 0 }
+impl Node {
+    fn new(id: String, project_id: String, kind: MemoryKind, label: String) -> Self {
+        Node { id, project_id, kind, label, created_at: None, errors: 0, duplicates: 0 }
+    }
 }
 #[derive(Debug, Serialize)]
 pub struct Graph {
@@ -38,37 +53,30 @@ pub fn overview(db: &Database, project: Option<String>, max: u32) -> Result<Grap
     let nodes: Vec<_> = page
         .items
         .into_iter()
-        .map(|m| Node {
-            id: m.id,
-            project_id: m.project_id,
-            kind: m.kind,
-            label: m.title,
-        })
+        .map(|m| Node { created_at: Some(m.created_at), ..Node::new(m.id, m.project_id, m.kind, m.title) })
         .collect();
     let ids: HashSet<_> = nodes.iter().map(|n| n.id.as_str()).collect();
     let c = db.connect()?;
     let mut edges = Vec::new();
-    // One prepared statement for every node (it was re-prepared per node).
-    let mut s=c.prepare_cached("SELECT source,target,kind,provenance,confidence FROM graph_edges WHERE project_id=?1 AND source=?2 ORDER BY target,kind LIMIT 300").map_err(internal)?;
-    for node in &nodes {
-        for edge in s
-            .query_map(params![node.project_id, node.id], |r| {
-                Ok(Edge {
-                    source: r.get(0)?,
-                    target: r.get(1)?,
-                    kind: r.get(2)?,
-                    provenance: r.get(3)?,
-                    confidence: r.get(4)?,
-                })
-            })
-            .map_err(internal)?
-        {
-            let edge = edge.map_err(internal)?;
-            if ids.contains(edge.target.as_str()) && edges.len() < 300 {
-                edges.push(edge);
-            }
+    // One query for all memory edges in scope (it was one query per node), filtered to the visible nodes.
+    let mut s = c
+        .prepare("SELECT source,target,kind,provenance,confidence FROM graph_edges WHERE ?1 IS NULL OR project_id=?1 ORDER BY source,target,kind")
+        .map_err(internal)?;
+    let rows = s
+        .query_map(params![project_scope], |r| {
+            Ok(Edge { source: r.get(0)?, target: r.get(1)?, kind: r.get(2)?, provenance: r.get(3)?, confidence: r.get(4)? })
+        })
+        .map_err(internal)?;
+    for edge in rows {
+        let edge = edge.map_err(internal)?;
+        if edges.len() >= 300 {
+            break;
+        }
+        if ids.contains(edge.source.as_str()) && ids.contains(edge.target.as_str()) {
+            edges.push(edge);
         }
     }
+    drop(s);
     let mut nodes = nodes;
     let code_truncated = add_code_nodes(&c, project_scope.as_deref(), max, &mut nodes, &mut edges)?;
     let truncated = truncated || code_truncated;
@@ -111,12 +119,7 @@ pub fn query(db: &Database, project: &str, focus: &str, depth: u32, max: u32) ->
             break;
         }
         let m = db.get(project, &id)?;
-        nodes.push(Node {
-            id: m.id,
-            project_id: m.project_id,
-            kind: m.kind,
-            label: m.title,
-        });
+        nodes.push(Node { created_at: Some(m.created_at), ..Node::new(m.id, m.project_id, m.kind, m.title) });
         if d >= depth {
             continue;
         }
@@ -174,13 +177,18 @@ fn add_code_nodes(
     edges: &mut Vec<Edge>,
 ) -> Result<bool> {
     let mut s = c
-        .prepare("SELECT project_id,path,analysis FROM code_files WHERE ?1 IS NULL OR project_id=?1 ORDER BY project_id,path")
+        .prepare("SELECT f.project_id,f.path,f.analysis,f.body,p.root FROM code_files f JOIN projects p ON p.id=f.project_id WHERE ?1 IS NULL OR f.project_id=?1 ORDER BY f.project_id,f.path")
         .map_err(internal)?;
-    let rows: Vec<(String, String, String)> = s
-        .query_map(params![project], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+    let full: Vec<(String, String, String, String, String)> = s
+        .query_map(params![project], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
         .map_err(internal)?
         .collect::<std::result::Result<_, _>>()
         .map_err(internal)?;
+    let rows: Vec<(String, String, String)> = full.iter().map(|(p, path, a, _, _)| (p.clone(), path.clone(), a.clone())).collect();
+    let bodies: HashMap<(&str, &str), (&str, &str)> = full.iter().map(|(p, path, _, body, root)| ((p.as_str(), path.as_str()), (body.as_str(), root.as_str()))).collect();
+    // Duplicate functions: same body after trimming each line, at least 3 lines and 60 characters.
+    let mut by_body: HashMap<u64, Vec<String>> = HashMap::new();
+    let first_node = nodes.len();
     let file_id = |p: &str, path: &str| format!("file:{p}:{path}");
     let files: HashSet<String> = rows.iter().map(|(p, path, _)| file_id(p, path)).collect();
     let cap = max as usize;
@@ -195,8 +203,13 @@ fn add_code_nodes(
         }
         let fid = file_id(project_id, path);
         let label = path.rsplit(['/', '\\']).next().unwrap_or(path).to_string();
-        nodes.push(Node { id: fid.clone(), project_id: project_id.clone(), kind: MemoryKind::Code, label });
         let a: serde_json::Value = serde_json::from_str(analysis).unwrap_or_default();
+        let (body, root) = bodies[&(project_id.as_str(), path.as_str())];
+        let modified = std::fs::metadata(std::path::Path::new(root).join(path)).and_then(|m| m.modified()).ok()
+            .and_then(|t| time::OffsetDateTime::from(t).format(&time::format_description::well_known::Rfc3339).ok());
+        let errors = a["syntax_errors"].as_u64().unwrap_or(0) as u32;
+        nodes.push(Node { created_at: modified.clone(), errors, ..Node::new(fid.clone(), project_id.clone(), MemoryKind::Code, label) });
+        let lines: Vec<&str> = body.lines().collect();
         for sym in a["symbols"].as_array().into_iter().flatten() {
             if !matches!(sym["kind"].as_str(), Some("function" | "local_function")) {
                 continue;
@@ -207,7 +220,17 @@ fn add_code_nodes(
                 break;
             }
             let sid = format!("{fid}#{name}:{}", sym["start_line"]);
-            nodes.push(Node { id: sid.clone(), project_id: project_id.clone(), kind: MemoryKind::Function, label: name.to_string() });
+            let (from, to) = (sym["start_line"].as_u64().unwrap_or(1) as usize, sym["end_line"].as_u64().unwrap_or(0) as usize);
+            if to >= from + 2 && to <= lines.len() {
+                let norm: String = lines[from - 1..to].iter().map(|l| l.trim()).collect::<Vec<_>>().join("\n");
+                if norm.len() >= 60 {
+                    use std::hash::{Hash, Hasher};
+                    let mut h = std::collections::hash_map::DefaultHasher::new();
+                    norm.hash(&mut h);
+                    by_body.entry(h.finish()).or_default().push(sid.clone());
+                }
+            }
+            nodes.push(Node { created_at: modified.clone(), ..Node::new(sid.clone(), project_id.clone(), MemoryKind::Function, name.to_string()) });
             edges.push(edge(fid.clone(), sid, "defines", "parsed"));
         }
         for req in a["requires"].as_array().into_iter().flatten() {
@@ -224,6 +247,15 @@ fn add_code_nodes(
                     edges.push(Edge { confidence, ..edge(fid.clone(), target, "requires", provenance) });
                 }
             }
+        }
+    }
+    for group in by_body.values().filter(|g| g.len() > 1) {
+        let count = group.len() as u32 - 1;
+        for n in nodes[first_node..].iter_mut().filter(|n| group.contains(&n.id)) {
+            n.duplicates = count;
+        }
+        for pair in group.windows(2) {
+            edges.push(Edge { source: pair[0].clone(), target: pair[1].clone(), kind: "duplicate".into(), provenance: "parsed".into(), confidence: 1.0 });
         }
     }
     Ok(truncated)
