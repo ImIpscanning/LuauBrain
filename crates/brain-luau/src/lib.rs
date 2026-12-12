@@ -1,0 +1,128 @@
+use brain_core::*;
+use full_moon::{ast, node::Node, visitors::Visitor};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Symbol {
+    pub name: String,
+    pub kind: String,
+    pub start_line: usize,
+    pub end_line: usize,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Analysis {
+    pub symbols: Vec<Symbol>,
+    pub requires: Vec<RequireRef>,
+    pub references_are_inferred: bool,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RequireRef {
+    pub expression: String,
+    pub start_line: usize,
+    pub provenance: String,
+    pub resolved_path: Option<String>,
+}
+#[derive(Default)]
+struct Collector {
+    symbols: Vec<Symbol>,
+    requires: Vec<RequireRef>,
+}
+impl Collector {
+    fn push(&mut self, node: &impl Node, name: String, kind: &str) {
+        if self.symbols.len() < 10_000 {
+            self.symbols.push(Symbol {
+                name: name.trim().into(),
+                kind: kind.into(),
+                start_line: node.start_position().map_or(1, |p| p.line()),
+                end_line: node.end_position().map_or(1, |p| p.line()),
+            });
+        }
+    }
+}
+impl Visitor for Collector {
+    fn visit_function_declaration(&mut self, node: &ast::FunctionDeclaration) {
+        self.push(node, node.name().to_string(), "function");
+    }
+    fn visit_local_function(&mut self, node: &ast::LocalFunction) {
+        self.push(node, node.name().to_string(), "local_function");
+    }
+    fn visit_type_declaration(&mut self, node: &ast::luau::TypeDeclaration) {
+        self.push(node, node.type_name().to_string(), "type");
+    }
+    fn visit_local_assignment(&mut self, node: &ast::LocalAssignment) {
+        for name in node.names().iter() {
+            self.push(name, name.to_string(), "variable");
+        }
+    }
+    fn visit_function_call(&mut self, node: &ast::FunctionCall) {
+        if !matches!(node.prefix(), ast::Prefix::Name(n) if n.token().to_string()=="require") {
+            return;
+        }
+        let mut suffixes = node.suffixes();
+        let Some(ast::Suffix::Call(ast::Call::AnonymousCall(args))) = suffixes.next() else {
+            return;
+        };
+        let expression = match args.as_ref() {
+            ast::FunctionArgs::Parentheses { arguments, .. } if arguments.len() == 1 => {
+                arguments.iter().next().map(ToString::to_string)
+            }
+            ast::FunctionArgs::String(s) => Some(s.to_string()),
+            _ => None,
+        };
+        if let Some(expression) = expression.filter(|s| s.len() <= 512)
+            && self.requires.len() < 1024
+        {
+            self.requires.push(RequireRef {
+                expression: expression.trim().into(),
+                start_line: node.start_position().map_or(1, |p| p.line()),
+                provenance: "ast_call_unresolved".into(),
+                resolved_path: None,
+            });
+        }
+    }
+}
+pub fn analyze(code: &str) -> Result<Analysis> {
+    if code.len() > MAX_BODY_BYTES {
+        return Err(error("file_too_large", "Luau file exceeds 64KiB"));
+    }
+    let ast = full_moon::parse(code).map_err(|_| {
+        error(
+            "parse_error",
+            "Invalid or unsupported Luau syntax; file was not indexed",
+        )
+    })?;
+    let mut collector = Collector::default();
+    collector.visit_ast(&ast);
+    // Calls are confirmed syntactically. Runtime targets and shadowed `require` are unresolved.
+    let inferred = !collector.requires.is_empty();
+    Ok(Analysis {
+        symbols: collector.symbols,
+        requires: collector.requires,
+        references_are_inferred: inferred,
+    })
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn luau_types_and_methods() {
+        let a=analyze("export type Pair<T> = {left:T,right:T}\nlocal function id<T>(x:T):T return x end\nfunction Foo:bar(x:number):number return x + 1 end").unwrap();
+        assert!(
+            a.symbols
+                .iter()
+                .any(|s| s.name == "Pair" && s.kind == "type")
+        );
+        assert!(a.symbols.iter().any(|s| s.name == "id"));
+        assert!(a.symbols.iter().any(|s| s.name == "Foo:bar"));
+        assert!(analyze("local x = if true then 1 else 2\nx += 1\n").is_ok());
+        assert!(analyze("local function broken(").is_err());
+    }
+    #[test]
+    fn requires_are_ast_calls_and_never_executed() {
+        let a=analyze("-- require('not-a-call')\nlocal x = require(script.Parent.Util)\nlocal y = require('./module')\nlocal text = \"require('fake')\"\n").unwrap();
+        assert_eq!(a.requires.len(), 2);
+        assert_eq!(a.requires[0].expression, "script.Parent.Util");
+        assert!(a.requires.iter().all(|r| r.resolved_path.is_none()));
+        assert!(a.references_are_inferred);
+    }
+}

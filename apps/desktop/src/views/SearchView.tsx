@@ -8,15 +8,15 @@ import { useApp } from '../state/app';
 const SCOPES = [
   { value: 'all', label: 'Todo' },
   { value: 'memory', label: 'Memoria' },
-  { value: 'code', label: 'Código' },
+  { value: 'code', label: 'Código guardado' },
   { value: 'doc', label: 'Docs' },
 ] as const;
 type Scope = (typeof SCOPES)[number]['value'];
 const SCOPE_KINDS: Record<Scope, string[] | undefined> = {
   all: undefined,
-  memory: ['memory', 'decision', 'architecture', 'solution', 'bug', 'snippet', 'preference', 'session', 'todo'],
-  code: ['script', 'module', 'function', 'symbol'],
-  doc: ['doc', 'note'],
+  memory: ['decision', 'architecture', 'solution', 'error', 'snippet', 'preference', 'session', 'task', 'concept', 'procedure'],
+  code: ['code', 'module', 'function', 'snippet'],
+  doc: ['documentation', 'architecture', 'concept'],
 };
 
 export function useDebounced<T>(value: T, ms: number): T {

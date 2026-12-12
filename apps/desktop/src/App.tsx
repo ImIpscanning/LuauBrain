@@ -8,6 +8,8 @@ export function App() {
   const setBackend = useApp(s => s.setBackend);
   const bump = useApp(s => s.bump);
   const setIndexProgress = useApp(s => s.setIndexProgress);
+  const unsaved=useApp(s=>s.hasUnsavedChanges);
+  useEffect(()=>{if(!unsaved)return;const guard=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard);},[unsaved]);
 
   useEffect(() => { void createBackend().then(setBackend); }, [setBackend]);
 

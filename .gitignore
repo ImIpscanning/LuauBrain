@@ -1,17 +1,13 @@
 /target/
-node_modules/
-dist/
+**/node_modules/
+**/dist/
+**/target/
+*.sqlite*
+*.db
 .env
 .env.*
-!.env.example
-*.db
-*.db-wal
-*.db-shm
-*.sqlite
-*.sqlite3
 *.log
-/vendor/extracted/
-.claude/settings.local.json
+/benchmark-results/
 *.tsbuildinfo
 
 # MemPalace per-project files (issue #185)

@@ -1,0 +1,14 @@
+[package]
+name = "brain-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[[bin]]
+name = "luaubrain"
+path = "src/main.rs"
+[dependencies]
+brain-core.workspace = true
+brain-memory.workspace = true
+brain-indexer.workspace = true
+serde_json.workspace = true
+tokio.workspace = true

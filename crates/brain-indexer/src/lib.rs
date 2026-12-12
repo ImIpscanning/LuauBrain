@@ -1,0 +1,309 @@
+use brain_core::*;
+use brain_memory::Database;
+use rusqlite::params;
+use sha2::{Digest, Sha256};
+use std::{
+    collections::HashSet,
+    path::Path,
+    sync::atomic::{AtomicBool, Ordering},
+};
+
+#[derive(Debug, Default, serde::Serialize)]
+pub struct IndexReport {
+    pub indexed: u32,
+    pub unchanged: u32,
+    pub skipped: u32,
+    pub removed: u32,
+    pub cancelled: bool,
+}
+pub fn index(db: &Database, project_id: &str, cancel: &AtomicBool) -> Result<IndexReport> {
+    let project = db.project(project_id)?;
+    let root = project
+        .root
+        .canonicalize()
+        .map_err(|_| error("invalid_path", "Project root unavailable"))?;
+    if root != project.root {
+        return Err(error(
+            "invalid_path",
+            "Project root changed; register the new location explicitly",
+        ));
+    }
+    let mut report = IndexReport::default();
+    let mut seen = HashSet::new();
+    let mut c = db.connect()?;
+    // Atomic project snapshot. Ignore errors abort instead of incorrectly pruning unreadable paths.
+    let tx = c
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .map_err(internal)?;
+    let mut walker = ignore::WalkBuilder::new(&root);
+    let filter_root = root.clone();
+    walker.filter_entry(move |entry| {
+        entry.path() == filter_root
+            || entry
+                .path()
+                .strip_prefix(&filter_root)
+                .is_ok_and(|p| !excluded(p))
+    });
+    walker
+        .hidden(true)
+        .git_ignore(true)
+        .git_exclude(true)
+        .require_git(false)
+        .follow_links(false)
+        .max_filesize(Some(MAX_BODY_BYTES as u64));
+    for entry in walker.build() {
+        if cancel.load(Ordering::Relaxed) {
+            report.cancelled = true;
+            return Ok(report);
+        }
+        let entry = entry.map_err(|_| {
+            error(
+                "index_error",
+                "Could not enumerate project; previous index retained",
+            )
+        })?;
+        if !entry.file_type().is_some_and(|t| t.is_file()) {
+            continue;
+        }
+        let relative = entry.path().strip_prefix(&root).map_err(internal)?;
+        let ext = relative.extension().and_then(|e| e.to_str()).unwrap_or("");
+        if !matches!(ext, "lua" | "luau" | "md") || excluded(relative) {
+            continue;
+        }
+        let path = authorized_path(&root, relative)?;
+        let relative = relative.to_string_lossy().replace('\\', "/");
+        if seen.len() >= 100_000 {
+            return Err(error(
+                "project_too_large",
+                "Manual scan capped at 100000 eligible files; split the project",
+            ));
+        }
+        seen.insert(relative.clone());
+        let mut file = std::fs::File::open(&path).map_err(internal)?;
+        use std::io::Read;
+        let mut bytes = Vec::new();
+        std::io::Read::by_ref(&mut file)
+            .take(MAX_BODY_BYTES as u64 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(internal)?;
+        if bytes.len() > MAX_BODY_BYTES {
+            report.skipped += 1;
+            tx.execute(
+                "DELETE FROM code_files WHERE project_id=?1 AND path=?2",
+                params![project_id, relative],
+            )
+            .map_err(internal)?;
+            continue;
+        }
+        let hash = format!("{:x}", Sha256::digest(&bytes));
+        let old: Option<String> = tx
+            .query_row(
+                "SELECT hash FROM code_files WHERE project_id=?1 AND path=?2",
+                params![project_id, relative],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(internal)?;
+        if old.as_deref() == Some(&hash) {
+            report.unchanged += 1;
+            continue;
+        }
+        let code = String::from_utf8(bytes).ok().filter(|s| !s.contains('\0'));
+        let analysis = code
+            .as_ref()
+            .filter(|s| check_text("file", s, &[]).is_ok())
+            .and_then(|s| {
+                if ext == "md" {
+                    Some(serde_json::json!({"symbols":[],"requires":[]}))
+                } else {
+                    brain_luau::analyze(s)
+                        .ok()
+                        .and_then(|a| serde_json::to_value(a).ok())
+                }
+            });
+        let (Some(code), Some(analysis)) = (code, analysis) else {
+            report.skipped += 1;
+            tx.execute(
+                "DELETE FROM code_files WHERE project_id=?1 AND path=?2",
+                params![project_id, relative],
+            )
+            .map_err(internal)?;
+            continue;
+        };
+        tx.execute("INSERT INTO code_files(project_id,path,hash,body,analysis) VALUES (?1,?2,?3,?4,?5) ON CONFLICT(project_id,path) DO UPDATE SET hash=excluded.hash,body=excluded.body,analysis=excluded.analysis",params![project_id,relative,hash,code,analysis.to_string()]).map_err(internal)?;
+        report.indexed += 1;
+    }
+    let old: Vec<String> = {
+        let mut s = tx
+            .prepare("SELECT path FROM code_files WHERE project_id=?1")
+            .map_err(internal)?;
+        s.query_map([project_id], |r| r.get(0))
+            .map_err(internal)?
+            .collect::<std::result::Result<_, _>>()
+            .map_err(internal)?
+    };
+    for path in old {
+        if !seen.contains(&path) {
+            report.removed += tx
+                .execute(
+                    "DELETE FROM code_files WHERE project_id=?1 AND path=?2",
+                    params![project_id, path],
+                )
+                .map_err(internal)? as u32;
+        }
+    }
+    tx.commit().map_err(internal)?;
+    Ok(report)
+}
+/// Watch one registered project. Debounces events, coalesces a bounded queue, never overlaps scans.
+/// Cancellation is checked at least every 250ms while idle and between files during indexing.
+pub fn watch(
+    db: &Database,
+    project_id: &str,
+    cancel: &AtomicBool,
+    on_report: impl Fn(Result<IndexReport>),
+) -> Result<()> {
+    use notify::Watcher;
+    use std::{
+        sync::mpsc::{RecvTimeoutError, sync_channel},
+        time::{Duration, Instant},
+    };
+    let root = db.project(project_id)?.root;
+    let (sender, receiver) = sync_channel(32);
+    let watcher_failed = std::sync::Arc::new(AtomicBool::new(false));
+    let failure = watcher_failed.clone();
+    let event_root = root.clone();
+    let mut watcher =
+        notify::recommended_watcher(move |event: notify::Result<notify::Event>| match event {
+            Ok(e) => {
+                let relevant = e.paths.iter().any(|path| {
+                    let Ok(relative) = path.strip_prefix(&event_root) else {
+                        return false;
+                    };
+                    let name = relative.file_name().and_then(|s| s.to_str()).unwrap_or("");
+                    if matches!(name, ".gitignore" | ".ignore") {
+                        return true;
+                    }
+                    if excluded(relative) {
+                        return false;
+                    }
+                    matches!(
+                        relative.extension().and_then(|s| s.to_str()),
+                        Some("lua" | "luau" | "md") | None
+                    )
+                });
+                if relevant && !matches!(e.kind, notify::EventKind::Access(_)) {
+                    let _ = sender.try_send(());
+                }
+            }
+            Err(_) => {
+                failure.store(true, Ordering::Relaxed);
+                let _ = sender.try_send(());
+            }
+        })
+        .map_err(|_| error("watch_error", "Cannot create file watcher"))?;
+    watcher
+        .watch(&root, notify::RecursiveMode::Recursive)
+        .map_err(|_| error("watch_error", "Cannot watch project directory"))?;
+    on_report(index(db, project_id, cancel));
+    while !cancel.load(Ordering::Relaxed) {
+        if watcher_failed.load(Ordering::Relaxed) {
+            return Err(error(
+                "watch_error",
+                "File watcher reported an error; restart watcher and rescan",
+            ));
+        }
+        match receiver.recv_timeout(Duration::from_millis(250)) {
+            Ok(()) => {
+                let start = Instant::now();
+                while start.elapsed() < Duration::from_millis(250)
+                    && !cancel.load(Ordering::Relaxed)
+                {
+                    match receiver.recv_timeout(Duration::from_millis(25)) {
+                        Ok(()) | Err(RecvTimeoutError::Timeout) => {}
+                        Err(RecvTimeoutError::Disconnected) => {
+                            return Err(error("watch_error", "Watcher disconnected"));
+                        }
+                    }
+                }
+                while receiver.try_recv().is_ok() {}
+                if !cancel.load(Ordering::Relaxed) {
+                    on_report(index(db, project_id, cancel));
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => {
+                return Err(error("watch_error", "Watcher disconnected"));
+            }
+        }
+    }
+    Ok(())
+}
+use rusqlite::OptionalExtension;
+fn excluded(path: &Path) -> bool {
+    path.components().any(|c| {
+        let n = c.as_os_str().to_string_lossy().to_lowercase();
+        n.starts_with('.')
+            || matches!(
+                n.as_str(),
+                "node_modules" | "target" | "vendor" | "credentials" | "secrets"
+            )
+            || n.contains("token")
+            || n.contains("credential")
+            || n.contains("secret")
+    })
+}
+pub fn dependencies(db: &Database, project: &str, relative: &str) -> Result<serde_json::Value> {
+    db.project(project)?;
+    if relative.len() > 1024 || relative.is_empty() {
+        return Err(error("invalid_path", "Expected indexed relative path"));
+    }
+    let raw: Option<String> = db
+        .connect()?
+        .query_row(
+            "SELECT analysis FROM code_files WHERE project_id=?1 AND path=?2",
+            params![project, relative],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(internal)?;
+    let analysis: serde_json::Value = serde_json::from_str(
+        &raw.ok_or_else(|| error("not_found", "Indexed file not found in this project"))?,
+    )
+    .map_err(internal)?;
+    Ok(
+        serde_json::json!({"relative_path":relative,"requires":analysis.get("requires"),"resolution":"unresolved","note":"Syntactic calls only; Rojo/Roblox instance and runtime require resolution is pending"}),
+    )
+}
+#[derive(Debug, serde::Serialize)]
+pub struct CodeHit {
+    pub relative_path: String,
+    pub body: String,
+    pub analysis: serde_json::Value,
+}
+pub fn search(db: &Database, project: &str, query: &str, max: u32) -> Result<Vec<CodeHit>> {
+    db.project(project)?;
+    limit(max)?;
+    if query.trim().is_empty() || query.len() > 512 {
+        return Err(error("invalid_query", "Query must contain 1..512 bytes"));
+    }
+    let c = db.connect()?;
+    let mut s=c.prepare("SELECT path,substr(body,1,4096),analysis FROM code_files WHERE project_id=?1 AND (instr(lower(body),lower(?2))>0 OR instr(lower(path),lower(?2))>0) ORDER BY path LIMIT ?3").map_err(internal)?;
+    s.query_map(params![project, query, max], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+        ))
+    })
+    .map_err(internal)?
+    .map(|r| {
+        let (relative_path, body, a) = r.map_err(internal)?;
+        Ok(CodeHit {
+            relative_path,
+            body,
+            analysis: serde_json::from_str(&a).map_err(internal)?,
+        })
+    })
+    .collect()
+}

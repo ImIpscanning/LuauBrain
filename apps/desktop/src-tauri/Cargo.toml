@@ -1,0 +1,23 @@
+[package]
+name = "luaubrain-desktop"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+brain-core = { path = "../../../crates/brain-core" }
+brain-memory = { path = "../../../crates/brain-memory" }
+brain-indexer = { path = "../../../crates/brain-indexer" }
+brain-graph = { path = "../../../crates/brain-graph" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[[bin]]
+name = "LuauBrain"
+path = "src/main.rs"

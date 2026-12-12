@@ -1,0 +1,19 @@
+[package]
+name = "brain-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[[bin]]
+name = "luaubrain-mcp"
+path = "src/main.rs"
+[dependencies]
+brain-core.workspace = true
+brain-memory.workspace = true
+brain-search.workspace = true
+brain-indexer.workspace = true
+brain-graph.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true
+tokio.workspace = true
+rmcp.workspace = true

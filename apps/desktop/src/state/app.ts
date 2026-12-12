@@ -18,6 +18,8 @@ interface AppState {
   fps: number | null;
   indexProgress: Record<string, IndexProgress>;
   revision: number;
+  hasUnsavedChanges:boolean;
+  setUnsavedChanges(value:boolean):void;
   setBackend(b: Backend): void;
   go(view: ViewId, focusId?: string | null): void;
   setProject(id: string | null): void;
@@ -39,10 +41,11 @@ export const useApp = create<AppState>()(set => ({
   fps: null,
   indexProgress: {},
   revision: 0,
+  hasUnsavedChanges:false,
+  setUnsavedChanges:hasUnsavedChanges=>set({hasUnsavedChanges}),
   setBackend: backend => set({ backend }),
-  // Focusing a node always shows the map with the node panel open.
-  go: (view, focusId = null) => set(view === 'blackhole' && focusId ? { view, focusId, inspectorOpen: true } : { view, focusId }),
-  setProject: projectId => set({ projectId }),
+  go: (view, focusId = null) => set(s=>s.hasUnsavedChanges&&!window.confirm('Hay cambios sin guardar. ¿Descartarlos?')?{}:{view,focusId,hasUnsavedChanges:false,...(view==='blackhole'&&focusId?{inspectorOpen:true}:{})}),
+  setProject: projectId => set(s=>s.hasUnsavedChanges&&!window.confirm('Hay cambios sin guardar. ¿Descartarlos?')?{}:{projectId,focusId:null,hasUnsavedChanges:false}),
   setPalette: paletteOpen => set({ paletteOpen }),
   toggleInspector: () => set(s => ({ inspectorOpen: !s.inspectorOpen })),
   setInspector: inspectorOpen => set({ inspectorOpen }),

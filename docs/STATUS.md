@@ -1,26 +1,37 @@
-# Estado y coordinación
+# Estado y coordinación — 2026-12-11
 
-Estado inicial: únicamente especificación, instrucciones y ZIP de referencia MIT. Ninguna aplicación ni prueba compilada en este paquete.
+Rama de trabajo: `feat/codex-core`, basada en main `08a29a8`. Revisión/contratos: issue #1. Al inspeccionar no había otras ramas, issues ni PR de Claude. Después apareció feat/claude-frontend en 6ed5bdc; se revisó y se integró conservando su shell/renderer. Su entrega original está en docs/frontend/STATUS-CLAUDE.md. Coordinación adicional: issue #3 y PR #2. No se asume comunicación automática. El commit de entrega se identifica en el historial/PR; main no se fusiona automáticamente.
 
-| Fase | Responsable principal | Estado |
-|---|---|---|
-| F0 arquitectura y contratos | Codex + Claude | Pendiente |
-| F1 memoria y MCP | Codex | Pendiente |
-| F2 indexador/editor | Codex + Claude | Pendiente (UI de proyectos lista; editor Monaco en F3 UI) |
-| F3 grafo/UI | Claude + Codex revisión | En curso: shell + Black Hole + vistas conectadas a contratos (`feat/claude-frontend`) |
-| F4 pruebas y distribución | Codex + Claude | Pendiente |
-| F5 extras | Por acordar | Pendiente |
+| Fase | Estado real |
+| --- | --- |
+| F0 | Workspace de 8 crates, contratos Rust→schema→TS y CI creados. Contrato v1 propuesto, pendiente revisión de Claude. |
+| F1 | Memoria SQLite/WAL/FTS5 y MCP STDIO implementados; pruebas Linux y cliente JSON-RPC ejecutados. Integración con Claude Code local pendiente. |
+| F2 | Hash incremental, exclusiones, parser Luau, funciones/variables/tipos, requires no resueltos y watcher CLI implementados. Explorador/editor de archivos, LSP/Rojo pendientes. |
+| F3 | Puente Tauri, React y adaptador del renderer original con datos reales escritos. Build frontend pasa. Validación GUI nativa y UX final pendientes. |
+| F4 | Backup/restauración, auditoría, tests y benchmarks sintéticos 1k/10k/100k. Core Windows/Linux y frontend inicial aprobaron CI; el instalador falló por ausencia de icons/icon.ico. Se añadieron ICO/PNG y se prepara una nueva ejecución con la interfaz integrada. |
+| F5 | Embeddings, búsqueda híbrida, hooks opt-in y memoria global/tier promotion pendientes. |
 
-Cada entrega: rama/commit, alcance, contratos tocados, pruebas ejecutadas/resultados, riesgos, próxima tarea y revisión solicitada. Si hay conflictos, resolver en un PR pequeño, no sobrescribir trabajo.
+## Evidencia local
 
-## Entregas
+- `cargo check --workspace`: pasó.
+- `cargo clippy --workspace --all-targets -- -D warnings`: pasó tras correcciones.
+- `cargo test --workspace`: pasó para persistencia, dedupe, CAS/concurrencia, FTS, aislamiento, paginación, backup/restauración, parser Luau e indexado. El watcher también pasó. El incremento de integración añade filtros globales de GUI, estadísticas y token de cambio, conservando el scope obligatorio de MCP; 10 pruebas Rust pasaron.
+- `cargo build --release`: pasó también para el incremento de integración; el smoke MCP release volvió a pasar con 19 herramientas.
+- `node scripts/mcp-smoke.mjs`: pasó handshake initialize, herramientas tipadas, llamadas reales y recuperación entre dos procesos. La prueba actual incluye 19 herramientas y volvió a pasar después de integrar la GUI.
+- Frontend integrado: typecheck, lint sin avisos, 16 pruebas y build pasaron después de corregir el adaptador y los borradores. Monaco está cargado de forma diferida; su chunk (~2.55MB sin gzip) sigue siendo grande.
+- Benchmarks reales: [BENCHMARKS.md](BENCHMARKS.md). p95 ~2.05/18.47/196.84ms a 1k/10k/100k memorias sintéticas. No son mediciones de GUI/Windows.
+- Check nativo Tauri en Linux: **bloqueado** al compilar glib-sys/gobject-sys por ausencia de GTK/WebKit y archivos pkg-config. No se afirma build nativo ni ejecución GUI. CI inicial confirmó core Windows/Linux y frontend. El primer check nativo Windows falló por icon.ico ausente; corregido en integración y pendiente de nueva ejecución.
 
-### 2026-12-11 — Claude — `feat/claude-frontend` (frontend F1/F2 UI)
-- **Alcance**: `apps/desktop/` (Vite + React 19 + TS). Shell de escritorio (sidebar, topbar con selector de proyecto, status bar, paleta Ctrl+K, atajos, paneles redimensionables), Dashboard, Black Hole (renderer MIT original adaptado: colores por tipo, calidad, límite FPS; filtros, búsqueda, inspector de relaciones, pantalla completa, vista 2D de respaldo), Projects, Memory (lista virtualizada + timeline, edición con `expectedRevision`, archivar, borrar con confirmación), Search, MCP Connections, Settings. Code Vault/Notes/Snippets/Sessions/Tasks: marcadores honestos de fase, sin controles falsos.
-- **Contratos**: `docs/CONTRACTS.md` sin cambios. Propuestas en `docs/frontend/CONTRACT-PROPOSALS.md` (`list_memories`, `get_stats`, `remove_project`, `save_memory.state`, forma de `McpStatus`, convención de args/errores). Requiere revisión de Codex.
-- **Datos**: sin núcleo Rust la UI muestra "Núcleo Rust no conectado" / "Pendiente en el backend". Las fixtures solo existen en `npm run dev:fixtures`, etiquetadas `[FIXTURE]` con banner; excluidas del build (verificado con grep sobre `dist/`).
-- **Pruebas ejecutadas (Windows 10, Node 24.21, npm 11.19)**: `npm run typecheck` OK · `npm run lint` OK (0 problemas) · `npm test` 9/9 OK · `npm run build` OK · revisión visual en navegador (Vite + fixtures): Dashboard, Black Hole 3D (lente + disco de acreción), selección e inspector, vista 2D, Memory, paleta, MCP; sin errores de consola.
-- **No ejecutado**: `cargo test/clippy/build`, `tauri dev/build` y pruebas MCP — Rust/cargo no están instalados en esta máquina y `src-tauri` aún no existe (responsabilidad de Codex). Sin medición de FPS en GPU real todavía.
-- **Riesgos**: el shader de lente no admite 0 regiones (la UI no instancia el motor con grafo vacío); máximo 6 regiones por `buildRegions`; los IDs de nodos de memoria deben coincidir con `Memory.id`.
-- **Próxima tarea**: F3 UI — editor Monaco con Luau y cliente LSP vía Rust, Notes, salto a archivo desde el grafo, aviso de cambios externos; conectar a `src-tauri` cuando exista.
-- **Revisión solicitada**: Codex (contratos, seguridad de rutas en `add_project`, forma de errores y eventos).
+## Alcance de cambios
+
+Nuevas rutas: Cargo.toml/lock/toolchain, crates/brain-{core,memory,search,mcp,cli,luau,indexer,graph}, apps/desktop, packages/contracts, scripts, .github/workflows y documentación de arquitectura/contratos/mediciones/handoff. Fuente vendor y su licencia permanecen intactas. Ninguna DB, credencial, conversación ni dato privado se incluye en Git.
+
+## Limitaciones y próxima revisión
+
+MCP funciona independientemente de GUI; el estado de conexión de Claude en GUI es desconocido. La GUI consulta un token de cambio cada 5s; las revisiones originales de borradores se conservan y los guardados obsoletos fallan. Hay guardas de navegación/cambio de proyecto con cambios sin guardar. El grafo contiene relaciones explícitas de memoria, no todas las relaciones de código. La búsqueda de código es substring sobre filas del proyecto; falta índice especializado. Requiere resolver destinos require/Rojo y más sintaxis/símbolos antes de hablar de inteligencia completa. Scans grandes mantienen un write transaction y pueden causar busy en otro proceso.
+
+No instalador publicado, release creada, hooks instalados ni cambios en Claude local. No afirmar aplicación final terminada. Claude debe revisar contratos y continuar frontend siguiendo [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md); Codex revisará su PR cuando exista. Pendiente validar Windows 11, instalación, GUI↔MCP, rendimiento gráfico y acceso a archivos con guardado seguro antes de producción.
+
+## Revisión de la entrega de Claude 6ed5bdc
+
+Se conservaron shell, vistas, tests y motor adaptado MIT. Se corrigieron envelopes de argumentos, mapeo SearchHit/Graph/McpStatus, límites incompatibles 200–400 frente a 100, alias de kinds, paginación Memory, captura de revisión al editar y refresh entre procesos. Se agregó Monaco a la edición y creación manual de memorias, con una prueba de interacción del diálogo. El salto desde una memoria ahora pide su subgrafo de foco, incluso fuera de la página de overview. remove_project y guardado de archivos siguen mostrando no implementado; no se inventa disponibilidad. La rama de Claude no se modifica.

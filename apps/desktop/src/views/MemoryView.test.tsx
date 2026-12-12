@@ -1,0 +1,20 @@
+import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
+import {afterEach,expect,it,vi} from 'vitest';
+import {MemoryView} from './MemoryView';
+import {useApp} from '../state/app';
+import {createUnavailableBackend} from '../api';
+vi.mock('../Editor',()=>({Editor:({value,onChange}:{value:string;onChange(v:string):void})=><textarea aria-label="Contenido" value={value} onChange={e=>onChange(e.target.value)}/>}));
+afterEach(()=>{cleanup();useApp.setState({backend:null,projectId:null,hasUnsavedChanges:false});});
+it('creates a real backend memory from the dialog and opens the saved record',async()=>{
+  const saved={id:'new',project_id:'p',kind:'decision',title:'Use WAL',body:'Durable decisions',tags:[],source_refs:['manual:desktop'],revision:1,state:'active',created_at:'2026-12-11T00:00:00Z',updated_at:'2026-12-11T00:00:00Z'};
+  const saveMemory=vi.fn(async()=>saved);
+  useApp.setState({backend:{...createUnavailableBackend(),kind:'tauri',listProjects:async()=>[{id:'p',name:'Project',root:'/project',created_at:saved.created_at,index_state:'unknown'}],listMemories:async()=>({items:[],next_cursor:null}),saveMemory},projectId:'p',focusId:null});
+  render(<MemoryView/>);
+  fireEvent.click(screen.getByText('Nueva memoria'));
+  fireEvent.change(screen.getByLabelText('Título'),{target:{value:'Use WAL'}});
+  fireEvent.change(await screen.findByLabelText('Contenido'),{target:{value:'Durable decisions'}});
+  fireEvent.click(screen.getByRole('button',{name:'Guardar'}));
+  await waitFor(()=>expect(saveMemory).toHaveBeenCalledWith({projectId:'p',kind:'decision',title:'Use WAL',body:'Durable decisions',tags:[],sourceRefs:['manual:desktop']}));
+  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByText('Use WAL')).toBeInTheDocument();
+});

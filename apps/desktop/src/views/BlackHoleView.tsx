@@ -37,7 +37,7 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
   const engine = useRef<BlackHoleHandle>(null);
   const search = useRef<HTMLInputElement>(null);
 
-  const graphQ = useQuery(b => b.getGraph({ projectId, limit: Math.max(settings.maxNodes * 2, 400) }), [projectId, settings.maxNodes]);
+  const graphQ = useQuery(b => b.getGraph({ projectId,focusId,limit:100 }), [projectId,focusId]);
   const projectsQ = useQuery(b => b.listProjects(), []);
   const adapted = useMemo(() => graphQ.data && adaptGraph(graphQ.data, {
     groupBy, families, maxNodes: settings.maxNodes, projects: projectsQ.data,
