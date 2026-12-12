@@ -123,3 +123,17 @@ fn save_file_checks_hash_and_root() {
     assert!(db.project(&p.id).is_err());
     assert!(root.join("a.luau").exists(), "remove_project must not delete files");
 }
+
+#[test]
+fn managed_project_and_create_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = brain_memory::Database::open(dir.path().join("db.sqlite3")).unwrap();
+    let p = brain_indexer::create_managed_project_in(&db, "Mi Juego: v2", dir.path()).unwrap();
+    assert!(p.root.ends_with("Mi Juego_ v2"));
+    let f = brain_indexer::create_file(&db, &p.id, "src/Net.luau", "local function ping() end\nreturn ping\n").unwrap();
+    assert_eq!(f.symbols.len(), 1);
+    assert_eq!(brain_indexer::project_files(&db, &p.id).unwrap(), vec!["src/Net.luau"]);
+    assert!(brain_indexer::create_file(&db, &p.id, "src/Net.luau", "x").is_err(), "never overwrites");
+    assert!(brain_indexer::create_file(&db, &p.id, "../evil.luau", "x").is_err());
+    assert!(brain_indexer::create_file(&db, &p.id, "run.exe", "x").is_err());
+}

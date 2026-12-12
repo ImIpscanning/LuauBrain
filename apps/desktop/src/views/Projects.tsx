@@ -2,7 +2,7 @@ import { FolderGit2, FolderPlus, Orbit, RefreshCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { normalizeError } from '../api/backend';
 import type { Project } from '../api/contracts';
-import { EmptyState, ErrorState, Skeleton } from '../components/ui';
+import { EmptyState, ErrorState, Segmented, Skeleton } from '../components/ui';
 import { relativeTime, useQuery } from '../lib/useQuery';
 import { useApp } from '../state/app';
 import { IndexBadge } from './Dashboard';
@@ -12,12 +12,20 @@ function AddProjectDialog({ onClose }: { onClose(): void }) {
   const bump = useApp(s => s.bump);
   const [name, setName] = useState('');
   const [root, setRoot] = useState('');
+  const [where, setWhere] = useState<'managed' | 'folder'>('managed');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const setProject = useApp(s => s.setProject);
+  const go = useApp(s => s.go);
   const submit = async () => {
     if (!backend) return;
     setBusy(true); setError(null);
-    try { await backend.addProject(name.trim(), root.trim()); bump(); onClose(); } catch (e) { setError(normalizeError(e)); } finally { setBusy(false); }
+    try {
+      const p = where === 'managed' ? await backend.createManagedProject(name.trim()) : await backend.addProject(name.trim(), root.trim());
+      bump(); onClose();
+      // A new managed project is empty: open Scripts so the user can create or upload files right away.
+      if (where === 'managed') { setProject(p.id); go('vault'); }
+    } catch (e) { setError(normalizeError(e)); } finally { setBusy(false); }
   };
   return (
     <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }} onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
@@ -27,15 +35,20 @@ function AddProjectDialog({ onClose }: { onClose(): void }) {
           <label htmlFor="p-name">Nombre</label>
           <input id="p-name" className="input" autoFocus value={name} onChange={e => setName(e.target.value)} placeholder="Combat System" />
         </div>
-        <div className="field">
-          <label htmlFor="p-root">Carpeta raíz</label>
-          <input id="p-root" className="input mono" value={root} onChange={e => setRoot(e.target.value)} placeholder="C:\Users\…\MiJuego" />
-          <span className="hint">El núcleo Rust valida y canonicaliza la ruta; solo se indexan archivos dentro de esta raíz autorizada. LuauBrain no modifica ni ejecuta tus scripts.</span>
-        </div>
+        <Segmented label="Dónde guardar" value={where} onChange={setWhere} options={[{ value: 'managed', label: 'Guardar en LuauBrain' }, { value: 'folder', label: 'Usar una carpeta mía' }]} />
+        {where === 'managed' ? (
+          <span className="hint">LuauBrain crea la carpeta junto a tus datos (Documents\LuauBrain\proyectos). Después subes o creas los scripts desde Scripts, sin escribir rutas.</span>
+        ) : (
+          <div className="field">
+            <label htmlFor="p-root">Carpeta raíz</label>
+            <input id="p-root" className="input mono" value={root} onChange={e => setRoot(e.target.value)} placeholder="C:\Users\…\MiJuego" />
+            <span className="hint">El núcleo Rust valida y canonicaliza la ruta; solo se indexan archivos dentro de esta raíz autorizada. LuauBrain no ejecuta tus scripts.</span>
+          </div>
+        )}
         {error != null && <ErrorState error={error} what="el proyecto" />}
         <div className="actions">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancelar</button>
-          <button type="submit" className="btn btn-primary" disabled={busy || !name.trim() || !root.trim()}>{busy ? <span className="spinner" /> : <FolderPlus />}Añadir</button>
+          <button type="submit" className="btn btn-primary" disabled={busy || !name.trim() || (where === 'folder' && !root.trim())}>{busy ? <span className="spinner" /> : <FolderPlus />}Añadir</button>
         </div>
       </form>
     </div>

@@ -6,7 +6,7 @@ Estado al 2026-12-11. Revisado sobre `main` (núcleo Rust, app Tauri, MCP, docs 
 
 - Núcleo Rust: SQLite WAL + FTS5, memorias con revisiones, archivo/borrado, copias de seguridad, exportación JSON.
 - Indexador Luau incremental con vigilancia opcional de carpetas.
-- MCP STDIO con 21 herramientas dentro de `LuauBrain.exe --mcp`. Probado conectado a Claude Desktop (versión Microsoft Store).
+- MCP STDIO con 22 herramientas dentro de `LuauBrain.exe --mcp`. Probado conectado a Claude Desktop (versión Microsoft Store).
 - Gestor de clientes MCP: Claude Desktop (`%LOCALAPPDATA%\Claude-Data\claude_*` o `%APPDATA%\Claude`) y Claude Code (`~/.claude.json`).
 - Universo 3D Black Hole con scripts y funciones como nodos; vista 2D de respaldo; movimiento independiente de la configuración de Windows.
 - Projects: añadir, reindexar y eliminar (borra proyecto, índice y memorias de LuauBrain; nunca los archivos).

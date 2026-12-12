@@ -350,3 +350,7 @@ aside.side.reading { width: min(420px, calc(100% - 40px)); }
 .scripts-symbols h4 { margin: 4px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
 .scripts-symbols button { width: 100%; justify-content: flex-start; text-align: left; white-space: normal; }
 @media (max-width: 900px) { .scripts { grid-template-columns: 1fr; height: auto; } .scripts-editor .editor { height: 420px; } }
+.scripts-actions { display: flex; gap: 6px; margin-bottom: 8px; }
+.scripts-actions .btn { flex: 1; justify-content: center; }
+.scripts-new { margin-bottom: 8px; }
+.scripts-new .input { width: 100%; }

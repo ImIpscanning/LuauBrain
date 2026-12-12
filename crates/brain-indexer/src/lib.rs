@@ -349,6 +349,63 @@ fn safe_path(db: &Database, project: &str, relative: &str) -> Result<std::path::
     Ok(full)
 }
 
+/// Folder for projects LuauBrain stores itself: `projects/` next to the data folder.
+pub fn managed_projects_dir() -> Result<std::path::PathBuf> {
+    let data = data_path()?;
+    let data_dir = data.parent().ok_or_else(|| error("invalid_path", "Invalid data path"))?;
+    Ok(data_dir.parent().unwrap_or(data_dir).join("proyectos"))
+}
+
+/// Creates a project whose folder LuauBrain owns (no path needed). Reuses the folder if it already exists.
+pub fn create_managed_project(db: &Database, name: &str) -> Result<Project> {
+    create_managed_project_in(db, name, &managed_projects_dir()?)
+}
+
+pub fn create_managed_project_in(db: &Database, name: &str, base: &Path) -> Result<Project> {
+    let folder: String = name
+        .trim()
+        .chars()
+        .map(|c| if c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.') { c } else { '_' })
+        .collect::<String>()
+        .trim_matches(|c: char| c == '.' || c == ' ')
+        .to_string();
+    if folder.is_empty() || folder.len() > 100 {
+        return Err(error("invalid_input", "Project name must contain letters or numbers (max 100)"));
+    }
+    let root = base.join(&folder);
+    std::fs::create_dir_all(&root).map_err(internal)?;
+    db.add_project(name.trim(), &root)
+}
+
+/// Creates a new .luau/.lua/.md file inside the project (subfolders allowed). Never overwrites; reindexes.
+pub fn create_file(db: &Database, project: &str, relative: &str, content: &str) -> Result<FileContent> {
+    let root = db.project(project)?.root;
+    let rel = Path::new(relative);
+    let plain = rel.components().all(|c| matches!(c, std::path::Component::Normal(_)));
+    let ext = rel.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if relative.is_empty() || relative.len() > 1024 || !plain || excluded(rel) || !matches!(ext.as_str(), "luau" | "lua" | "md") {
+        return Err(error("invalid_path", "Expected a new .luau, .lua or .md path inside the project"));
+    }
+    if content.len() > MAX_BODY_BYTES {
+        return Err(error("invalid_input", "File too large (max 64 KiB)"));
+    }
+    let full = root.join(rel);
+    let parent = full.parent().ok_or_else(|| error("invalid_path", "Invalid path"))?;
+    std::fs::create_dir_all(parent).map_err(internal)?;
+    if !parent.canonicalize().map_err(internal)?.starts_with(&root) {
+        return Err(error("invalid_path", "Path escapes the project root"));
+    }
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&full)
+        .map_err(|e| if e.kind() == std::io::ErrorKind::AlreadyExists { error("conflict", "A file with that name already exists") } else { internal(e) })?;
+    std::io::Write::write_all(&mut file, content.as_bytes()).map_err(internal)?;
+    drop(file);
+    index(db, project, &AtomicBool::new(false))?;
+    read_file(db, project, relative)
+}
+
 pub fn read_file(db: &Database, project: &str, relative: &str) -> Result<FileContent> {
     let bytes = std::fs::read(safe_path(db, project, relative)?).map_err(internal)?;
     if bytes.len() > MAX_BODY_BYTES {

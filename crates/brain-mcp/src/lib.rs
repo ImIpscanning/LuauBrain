@@ -17,8 +17,18 @@ use std::sync::{Arc, atomic::AtomicBool};
 pub struct ProjectAddRequest {
     /// Display name, 1..128 bytes.
     pub name: String,
-    /// Absolute path of an existing folder with .luau/.lua scripts.
-    pub root: String,
+    /// Absolute path of an existing folder with .luau/.lua scripts. Omit it to let LuauBrain create and own the folder.
+    #[serde(default)]
+    pub root: Option<String>,
+}
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FileCreateRequest {
+    pub project_id: String,
+    /// New relative path such as `src/Combat.luau`; .luau, .lua or .md only.
+    pub relative_path: String,
+    /// File text, max 64 KiB.
+    pub content: String,
 }
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -276,26 +286,40 @@ impl BrainServer {
         }))
     }
     #[tool(
-        description = "Register a local folder as a LuauBrain project and index its .luau/.lua files. Only call when the user asks to add that folder. Returns the project id. Never runs scripts."
+        description = "Create a LuauBrain project. With root: register that existing local folder and index it. Without root: LuauBrain creates and owns the folder (no path needed); add scripts with code_file_create. Only call when the user asks. Returns the project id. Never runs scripts."
     )]
     async fn project_add(&self, Parameters(r): Parameters<ProjectAddRequest>) -> CallToolResult {
         if self.project_scope.is_some() {
             return response::<()>(Err(error("forbidden", "This MCP server is limited to one project")));
         }
-        let root = std::path::PathBuf::from(&r.root);
-        if !root.is_absolute() {
+        let root = r.root.as_ref().map(std::path::PathBuf::from);
+        if root.as_ref().is_some_and(|p| !p.is_absolute()) {
             return response::<()>(Err(error("invalid_path", "root must be an absolute folder path")));
         }
         let db = self.db.clone();
         response(
             tokio::task::spawn_blocking(move || {
-                let project = db.add_project(&r.name, &root)?;
+                let project = match root {
+                    Some(root) => db.add_project(&r.name, &root)?,
+                    None => brain_indexer::create_managed_project(&db, &r.name)?,
+                };
                 let report = brain_indexer::index(&db, &project.id, &AtomicBool::new(false))?;
                 Ok(serde_json::json!({"id": project.id, "name": project.name, "index": report}))
             })
             .await
             .unwrap_or_else(|_| Err(error("internal_error", "Worker failed"))),
         )
+    }
+    #[tool(
+        description = "Create a new .luau/.lua/.md file in a project (for example to upload a script the user gave you) and index it. Never overwrites an existing file and never runs code. Only call when the user asks to save that script."
+    )]
+    async fn code_file_create(&self, Parameters(r): Parameters<FileCreateRequest>) -> CallToolResult {
+        let p = r.project_id.clone();
+        self.run(&p, move |db| {
+            let f = brain_indexer::create_file(&db, &r.project_id, &r.relative_path, &r.content)?;
+            Ok(serde_json::json!({"relative_path": f.relative_path, "symbols": f.symbols.len()}))
+        })
+        .await
     }
     #[tool(
         description = "Remove a project from LuauBrain with its memories, history and index. Files on disk are never deleted. Only call following an explicit user request, confirm=true."

@@ -1,5 +1,5 @@
-import { FileCode2, FileText, Save, Search as SearchIcon } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { FileCode2, FilePlus2, FileText, Save, Search as SearchIcon, Upload } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeError, type LuauDiagnostic } from '../api/backend';
 import type { FileContent } from '../api/contracts';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui';
@@ -35,8 +35,28 @@ export function ScriptsView() {
     return () => { alive = false; };
   }, [backend, checked, isLuau, file]);
 
-  const open = async (next: string) => {
-    if (!backend || !projectId || next === path) return;
+  const [newName, setNewName] = useState<string | null>(null);
+  const upload = useRef<HTMLInputElement>(null);
+  /** `.txt` (how scripts are often shared) becomes `.luau`; anything without an extension too. */
+  const asScriptPath = (name: string) => {
+    const clean = name.trim().replace(/\\/g, '/');
+    if (/\.(luau|lua|md)$/i.test(clean)) return clean;
+    return clean.replace(/\.txt$/i, '') + '.luau';
+  };
+  const createFiles = async (entries: { path: string; content: string }[]) => {
+    if (!backend || !projectId || entries.length === 0) return;
+    setError(null);
+    let last: string | null = null;
+    for (const entry of entries) {
+      try { last = (await backend.createProjectFile(projectId, entry.path, entry.content)).relative_path; }
+      catch (e) { setError(normalizeError(e)); }
+    }
+    files.reload();
+    if (last) await open(last, true);
+  };
+
+  const open = async (next: string, force = false) => {
+    if (!backend || !projectId || (next === path && !force)) return;
     if (dirty && !window.confirm('Hay cambios sin guardar. ¿Descartarlos?')) return;
     setError(null);
     try { const f = await backend.readProjectFile(projectId, next); setPath(next); setFile(f); setText(f.content); setDiagnostics([]); }
@@ -64,10 +84,23 @@ export function ScriptsView() {
       ) : (
         <div className="scripts">
           <aside className="card scripts-files" aria-label="Archivos">
+            <div className="scripts-actions">
+              <button className="btn btn-sm" onClick={() => setNewName('')} disabled={!projectId}><FilePlus2 />Nuevo</button>
+              <button className="btn btn-sm" onClick={() => upload.current?.click()} disabled={!projectId}><Upload />Subir</button>
+              <input ref={upload} type="file" multiple hidden accept=".luau,.lua,.md,.txt" onChange={async e => {
+                const picked = [...(e.target.files ?? [])]; e.target.value = '';
+                await createFiles(await Promise.all(picked.map(async f => ({ path: asScriptPath(f.name), content: await f.text() }))));
+              }} />
+            </div>
+            {newName !== null && (
+              <form className="scripts-new" onSubmit={e => { e.preventDefault(); const name = newName; setNewName(null); if (name.trim()) void createFiles([{ path: asScriptPath(name), content: '' }]); }}>
+                <input className="input mono" autoFocus value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setNewName(null); }} placeholder="src/Combate.luau" aria-label="Nombre del nuevo script" />
+              </form>
+            )}
             <label className="field-search"><SearchIcon /><input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Filtrar archivos" aria-label="Filtrar archivos" /></label>
             {files.status === 'error' && <ErrorState error={files.error} onRetry={files.reload} what="los archivos" />}
             {files.status === 'loading' && !files.data && <Skeleton rows={6} />}
-            {files.data && shown.length === 0 && <p className="muted">{files.data.length ? 'Ningún archivo coincide.' : 'Sin archivos indexados. Reindexa el proyecto.'}</p>}
+            {files.data && shown.length === 0 && <p className="muted">{files.data.length ? 'Ningún archivo coincide.' : 'Sin scripts todavía. Usa «Nuevo» o «Subir».'}</p>}
             <ul role="listbox" aria-label="Archivos del proyecto">
               {shown.map(f => (
                 <li key={f} role="option" aria-selected={f === path} className={`row interactive${f === path ? ' active' : ''}`} onClick={() => void open(f)} onKeyDown={e => { if (e.key === 'Enter') void open(f); }} tabIndex={0} title={f}>

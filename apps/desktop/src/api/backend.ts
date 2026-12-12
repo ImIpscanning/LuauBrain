@@ -39,6 +39,10 @@ export interface Backend {
   readonly kind: 'tauri' | 'fixtures' | 'none';
   listProjects(): Promise<Project[]>;
   addProject(name: string, root: string): Promise<Project>;
+  /** Project whose folder LuauBrain creates and owns (Documents\\LuauBrain\\proyectos). */
+  createManagedProject(name: string): Promise<Project>;
+  /** New .luau/.lua/.md file inside the project; never overwrites. */
+  createProjectFile(projectId: Id, relativePath: string, content: string): Promise<FileContent>;
   /** Removes the project and its memories, history and index from LuauBrain. Never deletes user files. */
   removeProject(projectId: Id): Promise<void>;
   indexProject(projectId: Id): Promise<void>;

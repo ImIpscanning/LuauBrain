@@ -22,6 +22,8 @@ export function createTauriBackend():Backend{
     kind:'tauri',
     listProjects:async()=> (await call<Contracts['project'][]>('list_projects')).map(p=>({...p,index_state:'unknown'})),
     addProject:async(name,root)=>{const p=await call<Contracts['project']>('add_project',{name,root});emit({type:'project_changed',payload:{project_id:p.id}});return {...p,index_state:'unknown'} as Project;},
+    createManagedProject:async name=>{const p=await call<Contracts['project']>('create_managed_project',{name});emit({type:'project_changed',payload:{project_id:p.id}});return {...p,index_state:'unknown'} as Project;},
+    createProjectFile:(projectId,relativePath,content)=>call<FileContent>('create_project_file',{projectId,relativePath,content}),
     removeProject:async projectId=>{await call('remove_project',{projectId});emit({type:'project_changed',payload:{project_id:projectId}});},
     indexProject:async projectId=>{
       const progress=(done:number)=>emit({type:'index_progress',payload:{project_id:projectId,done,total:1,current_path:null}});

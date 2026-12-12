@@ -12,6 +12,8 @@ export function createUnavailableBackend(): Backend {
     kind: 'none',
     listProjects: fail('list_projects'),
     addProject: fail('add_project'),
+    createManagedProject: fail('create_managed_project'),
+    createProjectFile: fail('create_project_file'),
     removeProject: fail('remove_project'),
     indexProject: fail('index_project'),
     search: fail('search'),

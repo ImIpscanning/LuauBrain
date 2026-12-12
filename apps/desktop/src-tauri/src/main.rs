@@ -122,6 +122,21 @@ async fn remove_project(app: tauri::AppHandle, db: State<'_, Database>, project_
     Ok(())
 }
 #[tauri::command]
+async fn create_managed_project(app: tauri::AppHandle, db: State<'_, Database>, name: String) -> Result<Project> {
+    let p = worker(db.inner().clone(), move |db| {
+        let p = brain_indexer::create_managed_project(&db, &name)?;
+        brain_indexer::index(&db, &p.id, &std::sync::atomic::AtomicBool::new(false))?;
+        Ok(p)
+    })
+    .await?;
+    let _ = tauri::Emitter::emit(&app, "project_changed", serde_json::json!({"project_id": p.id}));
+    Ok(p)
+}
+#[tauri::command]
+async fn create_project_file(db: State<'_, Database>, project_id: String, relative_path: String, content: String) -> Result<brain_indexer::FileContent> {
+    worker(db.inner().clone(), move |db| brain_indexer::create_file(&db, &project_id, &relative_path, &content)).await
+}
+#[tauri::command]
 async fn list_project_files(db: State<'_, Database>, project_id: String) -> Result<Vec<String>> {
     worker(db.inner().clone(), move |db| brain_indexer::project_files(&db, &project_id)).await
 }
@@ -248,6 +263,8 @@ fn main() {
             index_project,
             remove_project,
             list_project_files,
+            create_managed_project,
+            create_project_file,
             read_project_file,
             save_project_file,
             luau_diagnostics,

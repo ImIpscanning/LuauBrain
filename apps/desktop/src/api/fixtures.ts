@@ -66,6 +66,8 @@ export function createFixtureBackend(): Backend {
     kind: 'fixtures',
     listProjects: () => delay(db.projects),
     addProject: () => notImplemented('add_project'),
+    createManagedProject: () => notImplemented('create_managed_project'),
+    createProjectFile: () => notImplemented('create_project_file'),
     removeProject: () => notImplemented('remove_project'),
     indexProject: () => notImplemented('index_project'),
     search: ({ query, limit = 20 }) => {
