@@ -35,7 +35,7 @@ Universo 3D: lente gravitacional, disco de acreción, órbitas y cometas
 Scripts .luau / .lua y sus funciones como nodos del mapa
 Memorias: decisiones, errores, soluciones, snippets, sesiones
 Búsqueda de texto completo (SQLite FTS5) y paleta Ctrl+K
-Servidor MCP local con 19 herramientas, dentro del mismo LuauBrain.exe
+Servidor MCP local con 21 herramientas, dentro del mismo LuauBrain.exe
 Conexión con Claude Desktop y Claude Code desde la app
 Gestor para añadir o quitar otros servidores MCP
 Revisiones, archivo, copias de seguridad y exportación JSON
@@ -110,7 +110,7 @@ Añade `--project UUID` después de `--mcp` para limitar el acceso a un solo pro
 | `crates/brain-luau` | Análisis de Luau: funciones, tipos, `require` |
 | `crates/brain-indexer` | Indexado incremental y vigilancia de carpetas |
 | `crates/brain-graph` | Grafo de memorias, scripts y funciones |
-| `crates/brain-mcp` | Servidor MCP (19 herramientas) |
+| `crates/brain-mcp` | Servidor MCP (21 herramientas) |
 | `crates/brain-cli` | Línea de comandos `luaubrain` |
 | `apps/desktop` | App Tauri 2 + React con el motor Black Hole |
 

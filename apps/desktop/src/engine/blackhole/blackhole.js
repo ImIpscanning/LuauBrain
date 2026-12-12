@@ -85,7 +85,7 @@ export function createBlackHole(container, graph, options = {}) {
     : win.matchMedia('(prefers-reduced-motion: reduce)');
   let glowEnabled = !reducedMotion.matches;
   const lensDprCap = quality === 'low' ? .7 : quality === 'medium' ? 1 : 1.5;
-  const scene = {get view() { return view; }, get time() { return glowTime; }, get region() { return region; }, lensDprCap};
+  const scene = {get view() { return view; }, get time() { return glowTime; }, get region() { return region; }, lensDprCap, renderScale: 1};
 
   const whiteGlow = glowSprite('#ffffff');
   const whiteOrb = orbSprite('#ffffff');
@@ -805,9 +805,26 @@ export function createBlackHole(container, graph, options = {}) {
     try { step(now); frameErrors = 0; }
     catch (error) { if (frameErrors++ === 0) console.error('Black Hole frame failed; retrying', error); }
   }
+  // LuauBrain: dynamic resolution. Zooming in makes the ray-marched disk cover the whole screen;
+  // instead of dropping to ~10 fps, the lens pass renders at a lower scale and recovers when it is cheap again.
+  let frameMs = 16.7, lastDrawnAt = null;
+  function adaptRenderScale(now) {
+    if (lastDrawnAt !== null) {
+      const dt = now - lastDrawnAt;
+      if (dt < 250) frameMs += (dt - frameMs) * .1; // ignore pauses (hidden window, debugger)
+    }
+    lastDrawnAt = now;
+    const target = frameBudget || 1000 / 60;
+    const s = scene.renderScale;
+    const next = frameMs > target * 1.2 ? Math.max(.4, s - .05) : frameMs < target * 1.05 ? Math.min(1, s + .05) : s;
+    if (next !== s) { scene.renderScale = Math.round(next * 20) / 20; frameMs = target; }
+  }
   function step(now) {
-    if (frameBudget && now - lastFrameAt < frameBudget - 1) return;
+    // Under a glass sheet the map keeps moving at up to 30 fps: the blur behind the sheet costs a full-screen pass.
+    const budget = overlayOpen ? Math.max(frameBudget, 1000 / 30) : frameBudget;
+    if (budget && now - lastFrameAt < budget - 1) return;
     lastFrameAt = now;
+    if (!overlayOpen) adaptRenderScale(now); else lastDrawnAt = null;
     countFrame(now);
     if (cameraMove) {
       const {start, origin, destination} = cameraMove;
@@ -826,7 +843,8 @@ export function createBlackHole(container, graph, options = {}) {
       if (lastTick === null) lastTick = now;
       const step = Math.max(0, Math.min(0.1, (now - lastTick) / 1000));
       glowTime += step;
-      if (!region && selected === null && !drag && !cameraMove && !overlayOpen) spin += step * .06;
+      // The camera is framed on a region while one is open, so only the free view spins; plasma, sky and drift keep moving.
+      if (!drag && !cameraMove && !region) spin += step * .06;
       lastTick = now;
       // One frame rebuilds moving page positions, hit targets, connection
       // endpoints, sky, and plasma with the same time value.

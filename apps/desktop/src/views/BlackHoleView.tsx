@@ -50,8 +50,8 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
 
   const selected: number | null = selectedId === null ? null : adapted?.indexById.get(selectedId) ?? null;
   const use3D = webgl2 && !engineError && settings.graphMode !== '2d';
-  // Pausing spin under a sheet saves the GPU from re-blurring a moving map every frame.
-  const motion = !prefersReducedMotion(settings.motion) && !paused && !overlayOpen;
+  // The map keeps moving under sheets; the engine caps that state at 30 fps to keep the blur cheap.
+  const motion = !prefersReducedMotion(settings.motion) && !paused;
 
   useEffect(() => { engine.current?.select(selected); }, [selected]);
   useEffect(() => { engine.current?.setOverlayOpen(overlayOpen); }, [overlayOpen, adapted]);

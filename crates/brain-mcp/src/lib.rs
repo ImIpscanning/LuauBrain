@@ -14,6 +14,20 @@ use std::sync::{Arc, atomic::AtomicBool};
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+pub struct ProjectAddRequest {
+    /// Display name, 1..128 bytes.
+    pub name: String,
+    /// Absolute path of an existing folder with .luau/.lua scripts.
+    pub root: String,
+}
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectRemoveRequest {
+    pub project_id: String,
+    pub confirm: bool,
+}
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct DeleteRequest {
     pub project_id: String,
     pub id: String,
@@ -260,6 +274,42 @@ impl BrainServer {
                 .map(|p| serde_json::json!({"id":p.id,"name":p.name,"created_at":p.created_at}))
                 .collect::<Vec<_>>()
         }))
+    }
+    #[tool(
+        description = "Register a local folder as a LuauBrain project and index its .luau/.lua files. Only call when the user asks to add that folder. Returns the project id. Never runs scripts."
+    )]
+    async fn project_add(&self, Parameters(r): Parameters<ProjectAddRequest>) -> CallToolResult {
+        if self.project_scope.is_some() {
+            return response::<()>(Err(error("forbidden", "This MCP server is limited to one project")));
+        }
+        let root = std::path::PathBuf::from(&r.root);
+        if !root.is_absolute() {
+            return response::<()>(Err(error("invalid_path", "root must be an absolute folder path")));
+        }
+        let db = self.db.clone();
+        response(
+            tokio::task::spawn_blocking(move || {
+                let project = db.add_project(&r.name, &root)?;
+                let report = brain_indexer::index(&db, &project.id, &AtomicBool::new(false))?;
+                Ok(serde_json::json!({"id": project.id, "name": project.name, "index": report}))
+            })
+            .await
+            .unwrap_or_else(|_| Err(error("internal_error", "Worker failed"))),
+        )
+    }
+    #[tool(
+        description = "Remove a project from LuauBrain with its memories, history and index. Files on disk are never deleted. Only call following an explicit user request, confirm=true."
+    )]
+    async fn project_remove(&self, Parameters(r): Parameters<ProjectRemoveRequest>) -> CallToolResult {
+        if !r.confirm {
+            return response::<()>(Err(error("confirmation_required", "Set confirm=true only after the user explicitly asked to remove this project")));
+        }
+        let p = r.project_id.clone();
+        self.run(&p, move |db| {
+            db.remove_project(&r.project_id)?;
+            Ok(serde_json::json!({"removed": true, "files_deleted": false}))
+        })
+        .await
     }
     #[tool(
         description = "Store a concise session summary; forces kind=session. No full transcripts or secrets."

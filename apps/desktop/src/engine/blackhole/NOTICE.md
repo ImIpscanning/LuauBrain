@@ -21,3 +21,4 @@ LuauBrain changes:
 - `lensing.js`: reads `scene.lensDprCap` instead of the fixed 1.5 DPR cap.
 - `blackhole.js`: region hub counts say "nodos" (Spanish UI) instead of "pages".
 - Attribution headers added to each file.
+- LuauBrain: dynamic resolution (`scene.renderScale`, 0.4–1) for the lens/disk pass keeps ~60 fps when zoomed in; the map keeps moving under sheets at up to 30 fps; spin no longer pauses while a node is selected outside a region.
