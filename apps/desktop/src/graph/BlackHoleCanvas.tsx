@@ -21,6 +21,7 @@ interface Props {
   label: string;
   onSelect?(index: number | null, node: MapNode | null): void;
   onRegionChange?(name: string | null): void;
+  onHover?(index: number | null, at: { x: number; y: number }): void;
   onFps?(fps: number): void;
   onError?(error: unknown): void;
   className?: string;
@@ -52,6 +53,7 @@ export const BlackHoleCanvas = forwardRef<BlackHoleHandle, Props>(function Black
         label,
         onSelect: (node, info) => callbacks.current.onSelect?.(info.index, node),
         onRegionChange: name => callbacks.current.onRegionChange?.(name),
+        onHover: (index, at) => callbacks.current.onHover?.(index, at),
         onFps: fps => callbacks.current.onFps?.(fps),
       });
     } catch (error) {

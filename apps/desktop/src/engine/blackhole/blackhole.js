@@ -27,7 +27,8 @@ export function supportsWebGL2(doc) {
  *          flyHome(), setOverlayOpen(open), setMotion(on), hubButton(name), region, selected, motion, moving}
  */
 export function createBlackHole(container, graph, options = {}) {
-  const {onSelect, onRegionChange, onCoreClick, onFps, onMotionChange, readingPanel = true,
+  // LuauBrain: onHover(index | null, {x, y}) fires when the pointer enters or leaves a star.
+  const {onSelect, onRegionChange, onCoreClick, onFps, onMotionChange, onHover, readingPanel = true,
     label = 'Interactive 3D map of your notes. Drag to rotate, scroll to zoom.',
     // LuauBrain: 'high' = original; 'medium' = no WebGL sky, lens at 1x; 'low' = no sky, lens at .7x, fewer beads.
     quality = 'high', maxFps = 0, reducedMotion: reducedOverride} = options;
@@ -761,7 +762,9 @@ export function createBlackHole(container, graph, options = {}) {
       canvas.classList.add('dragging');
     } else {
       const hit = pick(event);
-      hovered = hit?.page ?? null;
+      const next = hit?.page ?? null;
+      if (next !== hovered) onHover?.(next, {x: event.clientX, y: event.clientY});
+      hovered = next;
       hoveredIdea = hit?.idea ?? null;
     }
     queueDraw();
@@ -780,7 +783,7 @@ export function createBlackHole(container, graph, options = {}) {
   on(canvas, 'pointerup', endDrag);
   on(canvas, 'pointercancel', endDrag);
   on(canvas, 'lostpointercapture', endDrag);
-  on(canvas, 'pointerleave', () => { hovered = null; hoveredIdea = null; draw(); });
+  on(canvas, 'pointerleave', () => { if (hovered !== null) onHover?.(null, {x: 0, y: 0}); hovered = null; hoveredIdea = null; draw(); });
   on(canvas, 'wheel', event => {
     event.preventDefault();
     zoom(Math.exp(-Math.max(-180, Math.min(180, event.deltaY)) * 0.0025));

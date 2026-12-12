@@ -8,6 +8,7 @@ import { supportsWebGL2 } from '../engine/blackhole/blackhole.js';
 import { adaptGraph, neighboursOf, type GroupBy } from '../graph/adapter';
 import { BlackHoleCanvas, type BlackHoleHandle } from '../graph/BlackHoleCanvas';
 import { Graph2D } from '../graph/Graph2D';
+import { HoverPreview, type HoverTarget } from '../graph/HoverPreview';
 import { FAMILIES, FAMILY_COLORS, FAMILY_LABELS, familyOf, type NodeFamily } from '../graph/palette';
 import { ErrorState, Segmented } from '../components/ui';
 import { useQuery } from '../lib/useQuery';
@@ -36,6 +37,7 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
+  const [hover, setHover] = useState<HoverTarget | null>(null);
   const engine = useRef<BlackHoleHandle>(null);
   const search = useRef<HTMLInputElement>(null);
 
@@ -120,6 +122,7 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
         reducedMotion={prefersReducedMotion(settings.motion)}
         label="Mapa 3D de conocimiento. Arrastra para rotar, rueda para hacer zoom."
         onSelect={pick}
+        onHover={(i, at) => setHover(i === null || !adapted ? null : { node: adapted.source[i]!, ...at })}
         onFps={setFps}
         onError={setEngineError}
       />
@@ -130,6 +133,7 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
 
   return (
     <>
+      {hover && !overlayOpen && <HoverPreview target={hover} />}
       <section className={`stage${node && panelOpen && !overlayOpen ? ' reading' : ''}`} aria-label="Universo de conocimiento">{map}</section>
 
       {hasNodes && !overlayOpen && (

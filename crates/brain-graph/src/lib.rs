@@ -48,8 +48,9 @@ pub fn overview(db: &Database, project: Option<String>, max: u32) -> Result<Grap
     let ids: HashSet<_> = nodes.iter().map(|n| n.id.as_str()).collect();
     let c = db.connect()?;
     let mut edges = Vec::new();
+    // One prepared statement for every node (it was re-prepared per node).
+    let mut s=c.prepare_cached("SELECT source,target,kind,provenance,confidence FROM graph_edges WHERE project_id=?1 AND source=?2 ORDER BY target,kind LIMIT 300").map_err(internal)?;
     for node in &nodes {
-        let mut s=c.prepare("SELECT source,target,kind,provenance,confidence FROM graph_edges WHERE project_id=?1 AND source=?2 ORDER BY target,kind LIMIT 300").map_err(internal)?;
         for edge in s
             .query_map(params![node.project_id, node.id], |r| {
                 Ok(Edge {

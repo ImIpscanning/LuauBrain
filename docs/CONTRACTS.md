@@ -30,6 +30,14 @@ Limits: title 1..256 bytes; body <=65536 bytes; <=32 tags each <=64 bytes; <=32 
 | `export_backup` | `{target?:string|null}` | `{path}`; omitted target creates a new UUID backup under data/backups |
 | `get_stats` | `{}` | measured DB counts and DB/WAL bytes |
 | `get_change_token` | `{}` | audit/project/code-count token for cross-process refresh |
+| `remove_project` | `{projectId}` | unit; deletes LuauBrain rows (memories, index, edges, audit), never files |
+| `create_managed_project` | `{name}` | Project; folder `Documents\LuauBrain\proyectos\<name>` created and indexed |
+| `list_project_files` | `{projectId}` | `string[]` indexed relative paths |
+| `read_project_file` | `{projectId,relativePath}` | FileContent `{relative_path,content,hash,symbols}`; .luau/.lua/.md, <=50 MiB |
+| `save_project_file` | `{projectId,relativePath,content,expectedHash}` | FileContent; `conflict` if the file changed on disk; atomic write + reindex |
+| `create_project_file` | `{projectId,relativePath,content}` | FileContent; never overwrites (`conflict`); names with token/secret/credential or a leading dot are refused |
+| `luau_diagnostics` | `{code}` | `LuauDiagnostic[]` syntax errors (full_moon) |
+| `list_mcp_clients` / `set_mcp_server` / `remove_mcp_server` / `connect_luaubrain` | see `mcp_clients.rs` | edit Claude Desktop / Claude Code `mcpServers` with a `.luaubrain.bak` copy |
 
 GUI view requests have optional project_id (null means all authorized projects); MemoryViewRequest accepts optional kind/state and SearchViewRequest accepts optional kinds (1..16). MCP requests still require a project. Tauri get_graph without focus returns a bounded overview; optional project filters it. The TS adapter adds graph weight from degree and translates nested search results into display hits. Canonical memory kinds are used, with bug/todo/note aliases only in the adapter.
 
@@ -56,7 +64,7 @@ Official rmcp SDK generates tool schemas. Unknown input fields are rejected. Suc
 | graph_query | `{project_id,focus_id,depth,limit}`; depth 0..3, <=100 nodes/300 edges |
 | graph_link | `{project_id,source,target,kind}`; explicit user relation |
 
-MCP process `--project UUID` denies every other project. Without it, all previously registered projects are available. MCP cannot register arbitrary directories, execute shell commands or choose another DB per call. STDIO only, stderr logs, no listener. Two DB workers maximum; additional calls return `busy`. Long scans are not yet connected to MCP cancellation. CLI watcher supports cancellation and a bounded queue.
+MCP process `--project UUID` denies every other project. Without it, all previously registered projects are available. MCP can register a project only through `project_add` when the user asks (absolute folder, or no root = folder owned by LuauBrain) and only when the server is not scoped with `--project`; `code_file_create` writes new files under the same name rules and never overwrites; `project_remove` needs `confirm=true`. MCP cannot execute shell commands, run scripts or choose another DB per call. STDIO only, stderr logs, no listener. Two DB workers maximum; additional calls return `busy`. Long scans are not yet connected to MCP cancellation. CLI watcher supports cancellation and a bounded queue.
 
 ## Graph and code
 

@@ -1,6 +1,6 @@
 # LuauBrain — qué falta
 
-Estado al 2026-12-11. Revisado sobre `main` (núcleo Rust, app Tauri, MCP, docs y CI).
+Estado al 2026-12-12 (v0.2.6). Revisado sobre `main` (núcleo Rust, app Tauri, MCP, docs y CI).
 
 ## Hecho
 
@@ -12,7 +12,9 @@ Estado al 2026-12-11. Revisado sobre `main` (núcleo Rust, app Tauri, MCP, docs 
 - Projects: añadir, reindexar y eliminar (borra proyecto, índice y memorias de LuauBrain; nunca los archivos).
 - Scripts: explorador, editor Monaco con colores Lua/Luau, guardado con Ctrl+S que rechaza cambios externos, lista de funciones y errores de sintaxis.
 - `require` entre scripts: por ruta y, si no, por nombre de módulo único (confianza 0,7, marcado `inferred`).
-- Release v0.1.0 con instalador NSIS.
+- Proyectos gestionados sin rutas (`Documents\LuauBrain\proyectos`), crear, subir y arrastrar scripts (hasta 50 MB), con motivo claro de cada rechazo.
+- Universo: un brazo compacto por proyecto, líneas con luz viajando, vista previa del código al pasar el ratón, movimiento continuo y resolución dinámica (50–60 fps con zoom).
+- Release v0.2.6 con instalador NSIS (solo se mantiene la última versión publicada).
 
 ## Falta
 
@@ -29,11 +31,11 @@ Estado al 2026-12-11. Revisado sobre `main` (núcleo Rust, app Tauri, MCP, docs 
 ### Prioridad media
 
 - [ ] Secciones vacías (`Planned`): **Notes** (Markdown del proyecto), **Snippets**, **Sessions** (`session_summary`), **Tasks**.
-- [ ] Crear y borrar archivos desde Scripts (hoy solo se editan los ya indexados).
+- [ ] Borrar y renombrar archivos desde Scripts (crear y subir ya funcionan).
 - [ ] Resolución de `require` con `default.project.json` de Rojo en lugar de por nombre.
 - [ ] Gramática Luau propia para Monaco (tipos, `continue`, interpolación con acentos graves).
 - [ ] Tests de interfaz para Scripts, Projects (eliminar) y el gestor MCP.
-- [ ] Contratos: añadir `list_project_files`, `read/save_project_file`, `remove_project` y `luau_diagnostics` a `docs/CONTRACTS.md` y a los tipos generados.
+- [ ] Contratos: los comandos nuevos ya están en `docs/CONTRACTS.md`; falta regenerar `packages/contracts` (tipos TS) desde Rust.
 - [ ] Revisión de Codex de los cambios de Claude en `main` (se integraron sin PR).
 
 ### Prioridad baja
@@ -43,3 +45,12 @@ Estado al 2026-12-11. Revisado sobre `main` (núcleo Rust, app Tauri, MCP, docs 
 - [ ] Detección de secretos más completa en el indexador.
 - [ ] Actualizaciones automáticas de la app.
 - [ ] Traducción de la interfaz (hoy mezcla español e inglés en la navegación).
+
+## Ideas
+
+- Sincronización en vivo con Roblox Studio (vía `roblox-mcp`): ver en el universo los scripts del juego abierto.
+- Línea de tiempo: reproducir cómo creció el universo (scripts y memorias por fecha).
+- Mapa de calor de errores: estrellas que más aparecen en `error_recall` brillan en rojo.
+- Detección de código duplicado entre scripts (misma función en varios archivos).
+- Exportar una captura o un vídeo corto del universo de un proyecto.
+- «Explicar este script» con Claude desde la vista previa (usando el MCP, sin ejecutar nada).

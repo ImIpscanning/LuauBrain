@@ -1,7 +1,8 @@
 // Layout of the prototype: full-screen universe underneath, header with brand block and pill buttons,
 // modules open as the centred glass sheet (#home-panel), nodes as the right aside.
 import { Command, X } from 'lucide-react';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { dropTypes, pushDrop } from '../lib/drop';
 import { useQuery } from '../lib/useQuery';
 import { useApp, type ViewId } from '../state/app';
 import { prefersReducedMotion, useSettings } from '../state/settings';
@@ -97,9 +98,32 @@ export function Shell() {
     return () => window.removeEventListener('keydown', onKey);
   }, [go, setPalette, toggleInspector]);
 
+  // Drag .lua/.luau/.md/.txt files anywhere onto the window: Scripts opens and uploads them.
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    let depth = 0;
+    const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+    const enter = (e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; setDragging(true); };
+    const over = (e: DragEvent) => { if (hasFiles(e)) e.preventDefault(); };
+    const leave = (e: DragEvent) => { if (hasFiles(e) && --depth <= 0) { depth = 0; setDragging(false); } };
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault(); depth = 0; setDragging(false);
+      const files = [...(e.dataTransfer?.files ?? [])].filter(f => dropTypes.test(f.name));
+      if (files.length) { go('vault'); pushDrop(files); }
+    };
+    window.addEventListener('dragenter', enter); window.addEventListener('dragover', over);
+    window.addEventListener('dragleave', leave); window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragenter', enter); window.removeEventListener('dragover', over);
+      window.removeEventListener('dragleave', leave); window.removeEventListener('drop', drop);
+    };
+  }, [go]);
+
   const sheetOpen = view !== 'blackhole';
   return (
     <main className="app">
+      {dragging && <div className="drop-hint" aria-live="polite"><span>Suelta tus scripts .lua / .luau / .md para subirlos al proyecto</span></div>}
       <BlackHoleView overlayOpen={sheetOpen} />
       <header className="header">
         <BrandBlock />

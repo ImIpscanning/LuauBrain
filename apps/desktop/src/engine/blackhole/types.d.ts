@@ -12,6 +12,7 @@ export interface BlackHoleOptions {
   onSelect?: (node: MapNode | null, info: SelectInfo) => void;
   readingPanel?: boolean;
   onRegionChange?: (name: string | null, source: 'hub' | 'select' | 'api' | 'update') => void;
+  onHover?: (index: number | null, at: { x: number; y: number }) => void;
   onCoreClick?: () => void;
   onFps?: (fps: number) => void;
   onMotionChange?: (enabled: boolean) => void;

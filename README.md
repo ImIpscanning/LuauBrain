@@ -16,7 +16,7 @@
 
 **Memoria local para tus proyectos Luau/Roblox, con un agujero negro 3D para explorarla y un servidor MCP para Claude Desktop y Claude Code.**
 
-[Descargar](https://github.com/ImIpscanning/LuauBrain/releases/latest) · [Release 0.2.5](https://github.com/ImIpscanning/LuauBrain/releases/tag/v0.2.5) · [Issues](https://github.com/ImIpscanning/LuauBrain/issues)
+[Descargar](https://github.com/ImIpscanning/LuauBrain/releases/latest) · [Release 0.2.6](https://github.com/ImIpscanning/LuauBrain/releases/tag/v0.2.6) · [Issues](https://github.com/ImIpscanning/LuauBrain/issues)
 
 </div>
 
@@ -30,7 +30,7 @@
 
 **LuauBrain** guarda en tu PC lo que aprendes de tus proyectos Luau: decisiones, errores, soluciones, snippets y el índice de tus scripts. Cada script y cada función se convierte en una estrella orbitando un agujero negro; Claude puede leer y guardar esas memorias a través de MCP.
 
-> **Versión de vista previa (0.2.5).** Funciona en Windows 10/11 x64. El instalador aún no está firmado y algunas partes (editor de archivos, Luau LSP) llegarán más adelante.
+> **Versión de vista previa (0.2.6).** Funciona en Windows 10/11 x64. El instalador aún no está firmado y el Luau LSP completo (tipos, autocompletado) llegará más adelante; hoy el editor marca errores de sintaxis.
 
 ---
 
@@ -38,7 +38,12 @@
 
 ```txt
 Universo 3D: lente gravitacional, disco de acreción, órbitas y cometas
+Cada proyecto es un brazo propio del universo, con su nombre y sus líneas
+Vista previa del código al pasar el ratón por una estrella
 Scripts .luau / .lua y sus funciones como nodos del mapa
+Editor Monaco: colores Lua/Luau, errores de sintaxis, funciones, Ctrl+S seguro
+Crear, subir o arrastrar scripts (hasta 50 MB por archivo)
+Proyectos sin rutas: LuauBrain guarda la carpeta por ti
 Memorias: decisiones, errores, soluciones, snippets, sesiones
 Búsqueda de texto completo (SQLite FTS5) y paleta Ctrl+K
 Servidor MCP local con 22 herramientas, dentro del mismo LuauBrain.exe
@@ -71,7 +76,7 @@ Vista 2D de respaldo y ajustes de calidad gráfica
 
 ## Instalación
 
-1. Descarga **`LuauBrain_0.2.5_x64-setup.exe`** desde [Releases](https://github.com/ImIpscanning/LuauBrain/releases/latest).
+1. Descarga **`LuauBrain_0.2.6_x64-setup.exe`** desde [Releases](https://github.com/ImIpscanning/LuauBrain/releases/latest).
 2. Si SmartScreen avisa (instalador sin firmar): **Más información → Ejecutar de todas formas**.
 3. Abre **LuauBrain** desde el menú Inicio.
 
@@ -87,6 +92,29 @@ MCP Connections → Conectar LuauBrain
 Reinicia Claude y pídele que recuerde
 ```
 
+## Uso
+
+| Quiero… | Cómo |
+|---|---|
+| Crear un proyecto sin elegir carpeta | **Projects → Añadir proyecto → Guardar en LuauBrain** (queda en `Documents\LuauBrain\proyectos`) |
+| Usar una carpeta que ya tengo | **Projects → Añadir proyecto → Usar una carpeta mía** |
+| Subir scripts | **Arrástralos a la ventana**, o **Scripts → Subir** (`.lua`, `.luau`, `.md`; los `.txt` se guardan como `.luau`) |
+| Crear un script vacío | **Scripts → Nuevo** (`src/Combate.luau`) |
+| Ver el código sin abrirlo | Pasa el ratón por una estrella del universo |
+| Buscar | `Ctrl+K` o **Search** |
+
+Reglas al subir: máximo 50 MB por archivo, nunca se sobrescribe un archivo existente, y los nombres que empiezan por `.` o contienen `token`, `secret` o `credential` se rechazan para no indexar claves por accidente (renómbralos).
+
+## Herramientas MCP (22)
+
+| Grupo | Herramientas |
+|---|---|
+| Memorias | `memory_store` `memory_search` `memory_get` `memory_update` `memory_list` `memory_archive` `memory_history` `memory_delete` |
+| Recuerdo | `project_context` `session_summary` `error_recall` `snippet_search` `architecture_recall` |
+| Código | `code_index` `code_search` `code_dependencies` `code_file_create` |
+| Proyectos | `project_list` `project_add` `project_remove` |
+| Grafo | `graph_query` `graph_link` |
+
 ## Conectar con Claude
 
 El servidor MCP va dentro del programa: `LuauBrain.exe --mcp` (STDIO, sin red).
@@ -99,9 +127,11 @@ El servidor MCP va dentro del programa: `LuauBrain.exe --mcp` (STDIO, sin red).
 | Claude Code | El mismo botón, o el comando de abajo |
 
 ```powershell
-claude mcp add --scope user luaubrain -- "$env:LOCALAPPDATA\LuauBrain\LuauBrain.exe" --mcp
+claude mcp add --scope user luaubrain -e LUAUBRAIN_DATA_DIR="$env:USERPROFILE\Documents\LuauBrain\data" -- "$env:LOCALAPPDATA\LuauBrain\LuauBrain.exe" --mcp
 claude mcp list
 ```
+
+Usa la ruta real de tu `LuauBrain.exe` si no lo instalaste con el instalador. El botón de la app ya rellena ruta y datos por ti.
 
 Añade `--project UUID` después de `--mcp` para limitar el acceso a un solo proyecto. Antes del primer cambio en la configuración de Claude se guarda una copia `.luaubrain.bak`.
 
@@ -150,7 +180,7 @@ luaubrain export PROJECT_UUID "C:\Backups\memorias.json"
 
 ## Documentación
 
-[Contratos](docs/CONTRACTS.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Estado](docs/STATUS.md) · [Mediciones](docs/BENCHMARKS.md) · [Notas de la 0.2.5](docs/releases/v0.2.5.md) · [Qué falta](docs/TODO.md)
+[Contratos](docs/CONTRACTS.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Estado](docs/STATUS.md) · [Mediciones](docs/BENCHMARKS.md) · [Notas de la 0.2.6](docs/releases/v0.2.6.md) · [Qué falta](docs/TODO.md)
 
 ## Créditos
 

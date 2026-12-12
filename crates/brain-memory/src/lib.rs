@@ -71,6 +71,10 @@ impl Database {
             .map_err(internal)?;
         c.pragma_update(None, "secure_delete", true)
             .map_err(internal)?;
+        // WAL makes NORMAL durable against app crashes; temp tables and a larger page cache stay in memory.
+        c.pragma_update(None, "synchronous", "NORMAL").map_err(internal)?;
+        c.pragma_update(None, "temp_store", "MEMORY").map_err(internal)?;
+        c.pragma_update(None, "cache_size", -16000).map_err(internal)?;
         Ok(c)
     }
     // Only trusted GUI/CLI registration, never a model-controlled MCP path.

@@ -42,3 +42,11 @@ Se conservaron shell, vistas, tests y motor adaptado MIT. Se corrigieron envelop
 - Nuevos comandos Tauri `list_mcp_clients`, `set_mcp_server`, `remove_mcp_server`, `connect_luaubrain` (src-tauri/src/mcp_clients.rs): editan `mcpServers` de Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`) y Claude Code (`~/.claude.json`), conservando otras claves, copia `.luaubrain.bak` antes del primer cambio, escritura atómica y sin tocar archivos JSON inválidos. 2 tests Rust.
 - `get_mcp_status` informa el ejecutable real y si `luaubrain` está registrado; el handshake sigue sin observarse (no se muestra "Activo").
 - Build nativo Windows 10 LTSC: `cargo build --release` del workspace y `npm run tauri -- build` pasaron; instalador NSIS `LuauBrain_0.1.0_x64-setup.exe` (5 MB). La ventana abre con el núcleo Rust. Pendiente: probar los botones de conexión contra la configuración real del usuario y Claude Desktop de Microsoft Store.
+
+## Claude 2026-12-12 — v0.2.0 → v0.2.6
+
+- Proyectos gestionados (`create_managed_project`), `create_project_file` y herramienta MCP `code_file_create` (22 herramientas); `project_add` acepta root opcional. Límite de scripts 50 MiB (memorias siguen en 64 KiB).
+- Universo: brazos compactos por proyecto, centros de región fuera del núcleo, líneas de pertenencia para nodos sin relaciones (solo visuales, no se listan como relaciones), una luz por enlace, `onHover` y vista previa de código.
+- Subida: selector de proyecto en Scripts, resumen y motivo de cada rechazo, arrastrar y soltar en toda la ventana (`dragDropEnabled: false`).
+- Rendimiento: SQLite `synchronous=NORMAL` (seguro con WAL), `temp_store=MEMORY`, caché de 16 MB; sentencia preparada una vez en `overview`; animaciones CSS solo con opacity/transform.
+- Pruebas: cargo test, smoke MCP 22 herramientas, typecheck, lint, vitest; verificación visual con Playwright (fixtures) y en la app real. Pendiente revisión de Codex: cambios integrados directamente en `main`.

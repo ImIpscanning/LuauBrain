@@ -1,5 +1,6 @@
 import { FileCode2, FilePlus2, FileText, Save, Search as SearchIcon, Upload } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { onDrop, takeDrop } from '../lib/drop';
 import { normalizeError, type LuauDiagnostic } from '../api/backend';
 import type { FileContent } from '../api/contracts';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui';
@@ -67,6 +68,18 @@ export function ScriptsView() {
     try { const f = await backend.readProjectFile(projectId, next); setPath(next); setFile(f); setText(f.content); setDiagnostics([]); }
     catch (e) { setError(normalizeError(e)); }
   };
+  const uploadFiles = async (picked: File[]) =>
+    createFiles(await Promise.all(picked.map(async f => ({ path: asScriptPath(f.name), content: await f.text() }))));
+  // Files dropped on the window (possibly before this view mounted).
+  const uploadRef = useRef(uploadFiles);
+  useEffect(() => { uploadRef.current = uploadFiles; });
+  useEffect(() => {
+    if (!projectId) return;
+    const flush = () => { const f = takeDrop(); if (f.length) void uploadRef.current(f); };
+    flush();
+    return onDrop(flush);
+  }, [projectId]);
+
   const save = async () => {
     if (!backend || !projectId || !file || !dirty || saving) return;
     setSaving(true); setError(null);
@@ -83,7 +96,7 @@ export function ScriptsView() {
 
   return (
     <div className="page">
-      <div className="page-head"><div><h2>Scripts</h2><p>Archivos indexados del proyecto activo. Ctrl+S guarda; LuauBrain nunca ejecuta tus scripts.</p></div></div>
+      <div className="page-head"><div><h2>Scripts</h2><p>Archivos del proyecto. Arrastra scripts a la ventana para subirlos. Ctrl+S guarda; LuauBrain nunca ejecuta tus scripts.</p></div></div>
       {projects.status === 'ok' && !projectId ? (
         <div className="card"><EmptyState icon={<FileCode2 />} title="Sin proyectos">Añade un proyecto en Projects para ver sus scripts.</EmptyState></div>
       ) : (
@@ -99,7 +112,7 @@ export function ScriptsView() {
               <button className="btn btn-sm" onClick={() => upload.current?.click()} disabled={!projectId}><Upload />Subir</button>
               <input ref={upload} type="file" multiple hidden accept=".luau,.lua,.md,.txt" onChange={async e => {
                 const picked = [...(e.target.files ?? [])]; e.target.value = '';
-                await createFiles(await Promise.all(picked.map(async f => ({ path: asScriptPath(f.name), content: await f.text() }))));
+                await uploadFiles(picked);
               }} />
             </div>
             {report && (
