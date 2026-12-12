@@ -16,7 +16,7 @@
 
 **Memoria local para tus proyectos Luau/Roblox, con un agujero negro 3D para explorarla y un servidor MCP para Claude Desktop y Claude Code.**
 
-[Descargar](https://github.com/ImIpscanning/LuauBrain/releases/latest) · [Release 0.2.10](https://github.com/ImIpscanning/LuauBrain/releases/tag/v0.2.10) · [Issues](https://github.com/ImIpscanning/LuauBrain/issues)
+[Descargar](https://github.com/ImIpscanning/LuauBrain/releases/latest) · [Release 0.2.11](https://github.com/ImIpscanning/LuauBrain/releases/tag/v0.2.11) · [Issues](https://github.com/ImIpscanning/LuauBrain/issues)
 
 </div>
 
@@ -30,7 +30,7 @@
 
 **LuauBrain** guarda en tu PC lo que aprendes de tus proyectos Luau: decisiones, errores, soluciones, snippets y el índice de tus scripts. Cada script y cada función se convierte en una estrella orbitando un agujero negro; Claude puede leer y guardar esas memorias a través de MCP.
 
-> **Versión de vista previa (0.2.10).** Funciona en Windows 10/11 x64. El instalador aún no está firmado y el Luau LSP completo (tipos, autocompletado) llegará más adelante; hoy el editor marca errores de sintaxis.
+> **Versión de vista previa (0.2.11).** Funciona en Windows 10/11 x64. El instalador aún no está firmado y el Luau LSP completo (tipos, autocompletado) llegará más adelante; hoy el editor marca errores de sintaxis.
 
 ---
 
@@ -48,7 +48,7 @@ Crear, subir o arrastrar scripts (hasta 50 MB por archivo)
 Proyectos sin rutas: LuauBrain guarda la carpeta por ti
 Memorias: decisiones, errores, soluciones, snippets, sesiones
 Búsqueda de texto completo (SQLite FTS5) y paleta Ctrl+K
-Servidor MCP local con 23 herramientas, dentro del mismo LuauBrain.exe
+Servidor MCP local con 26 herramientas, dentro del mismo LuauBrain.exe
 Conexión con Claude Desktop y Claude Code desde la app
 Gestor para añadir o quitar otros servidores MCP
 Revisiones, archivo, copias de seguridad y exportación JSON
@@ -78,7 +78,7 @@ Vista 2D de respaldo y ajustes de calidad gráfica
 
 ## Instalación
 
-1. Descarga **`LuauBrain_0.2.10_x64-setup.exe`** desde [Releases](https://github.com/ImIpscanning/LuauBrain/releases/latest).
+1. Descarga **`LuauBrain_0.2.11_x64-setup.exe`** desde [Releases](https://github.com/ImIpscanning/LuauBrain/releases/latest).
 2. Si SmartScreen avisa (instalador sin firmar): **Más información → Ejecutar de todas formas**.
 3. Abre **LuauBrain** desde el menú Inicio.
 
@@ -108,13 +108,13 @@ Reinicia Claude y pídele que recuerde
 
 Reglas al subir: máximo 50 MB por archivo, nunca se sobrescribe un archivo existente, y los nombres que empiezan por `.` o contienen `token`, `secret` o `credential` se rechazan para no indexar claves por accidente (renómbralos).
 
-## Herramientas MCP (23)
+## Herramientas MCP (26)
 
 | Grupo | Herramientas |
 |---|---|
 | Memorias | `memory_store` `memory_search` `memory_get` `memory_update` `memory_list` `memory_archive` `memory_history` `memory_delete` |
 | Recuerdo | `project_context` `session_summary` `error_recall` `snippet_search` `architecture_recall` |
-| Código | `code_index` `code_search` `code_dependencies` `code_file_create` `code_file_import` |
+| Código | `code_index` `code_search` `code_dependencies` `code_file_create` `code_file_import` `code_file_edit` `code_file_write` `code_file_delete` |
 | Proyectos | `project_list` `project_add` `project_remove` |
 | Grafo | `graph_query` `graph_link` |
 
@@ -149,7 +149,7 @@ Añade `--project UUID` después de `--mcp` para limitar el acceso a un solo pro
 | `crates/brain-luau` | Análisis de Luau: funciones, tipos, `require` |
 | `crates/brain-indexer` | Indexado incremental y vigilancia de carpetas |
 | `crates/brain-graph` | Grafo de memorias, scripts y funciones |
-| `crates/brain-mcp` | Servidor MCP (23 herramientas) |
+| `crates/brain-mcp` | Servidor MCP (26 herramientas) |
 | `crates/brain-cli` | Línea de comandos `luaubrain` |
 | `apps/desktop` | App Tauri 2 + React con el motor Black Hole |
 
@@ -183,7 +183,7 @@ luaubrain export PROJECT_UUID "C:\Backups\memorias.json"
 
 ## Documentación
 
-[Contratos](docs/CONTRACTS.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Estado](docs/STATUS.md) · [Mediciones](docs/BENCHMARKS.md) · [Notas de la 0.2.10](docs/releases/v0.2.10.md) · [Qué falta](docs/TODO.md)
+[Contratos](docs/CONTRACTS.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Estado](docs/STATUS.md) · [Mediciones](docs/BENCHMARKS.md) · [Notas de la 0.2.11](docs/releases/v0.2.11.md) · [Qué falta](docs/TODO.md)
 
 ## Créditos
 

@@ -486,6 +486,53 @@ pub fn read_file(db: &Database, project: &str, relative: &str) -> Result<FileCon
     Ok(FileContent { relative_path: relative.into(), content, hash, symbols })
 }
 
+/// Creates the file, or replaces an existing one atomically (temp file + rename). Reindexes.
+pub fn write_file(db: &Database, project: &str, relative: &str, content: &str) -> Result<FileContent> {
+    match safe_path(db, project, relative) {
+        Ok(full) => {
+            if content.len() > MAX_FILE_BYTES {
+                return Err(error("invalid_input", "Archivo demasiado grande (máximo 50 MB)"));
+            }
+            let tmp = full.with_extension("luaubrain.tmp");
+            std::fs::write(&tmp, content).map_err(internal)?;
+            std::fs::rename(&tmp, &full).map_err(internal)?;
+            index(db, project, &AtomicBool::new(false))?;
+            read_file(db, project, relative)
+        }
+        Err(_) => create_file(db, project, relative, content),
+    }
+}
+
+/// Moves a project file into `<project>/.papelera/` (recoverable; dot folders are never indexed). Reindexes.
+pub fn trash_file(db: &Database, project: &str, relative: &str) -> Result<String> {
+    let full = safe_path(db, project, relative)?;
+    let root = db.project(project)?.root;
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let dest = root.join(".papelera").join(format!("{stamp}-{}", relative.replace(['/', '\\'], "_")));
+    std::fs::create_dir_all(dest.parent().unwrap()).map_err(internal)?;
+    std::fs::rename(&full, &dest).map_err(internal)?;
+    index(db, project, &AtomicBool::new(false))?;
+    Ok(dest.to_string_lossy().into_owned())
+}
+
+/// Applies text replacements to an existing file; each `old` must appear exactly once.
+/// All-or-nothing, saved through `save_file` so a concurrent external edit is never lost.
+pub fn edit_file(db: &Database, project: &str, relative: &str, edits: &[(String, String)]) -> Result<FileContent> {
+    let current = read_file(db, project, relative)?;
+    let mut text = current.content.clone();
+    for (i, (old, new)) in edits.iter().enumerate() {
+        let n = if old.is_empty() { 0 } else { text.matches(old.as_str()).count() };
+        if n != 1 {
+            return Err(error("invalid_input", &format!("Cambio {}: el texto a reemplazar aparece {n} veces; debe aparecer exactamente 1 (añade más contexto). No se guardó nada", i + 1)));
+        }
+        text = text.replacen(old.as_str(), new, 1);
+    }
+    if text.len() > MAX_FILE_BYTES {
+        return Err(error("invalid_input", "Archivo demasiado grande (máximo 50 MB)"));
+    }
+    save_file(db, project, relative, &text, &current.hash)
+}
+
 /// Saves only if the file on disk still has `expected_hash` (no lost external edits), then reindexes.
 pub fn save_file(db: &Database, project: &str, relative: &str, content: &str, expected_hash: &str) -> Result<FileContent> {
     let full = safe_path(db, project, relative)?;

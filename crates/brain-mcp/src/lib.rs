@@ -39,6 +39,30 @@ pub struct FileImportRequest {
 }
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+pub struct FileDeleteRequest {
+    pub project_id: String,
+    pub relative_path: String,
+    /// Must be true; only after the user asked to delete this file.
+    pub confirm: bool,
+}
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TextEdit {
+    /// Exact text currently in the file; must appear exactly once.
+    pub old_text: String,
+    /// Replacement text (empty deletes old_text).
+    pub new_text: String,
+}
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FileEditRequest {
+    pub project_id: String,
+    pub relative_path: String,
+    /// Replacements applied in order; all succeed or nothing is saved.
+    pub edits: Vec<TextEdit>,
+}
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ProjectRemoveRequest {
     pub project_id: String,
     pub confirm: bool,
@@ -340,6 +364,46 @@ impl BrainServer {
             let paths: Vec<_> = r.paths.iter().map(std::path::PathBuf::from).collect();
             let report = brain_indexer::import_paths(&db, &r.project_id, &paths)?;
             Ok(serde_json::json!({"imported": report.imported.len(), "files": report.imported, "skipped": report.skipped}))
+        })
+        .await
+    }
+    #[tool(
+        description = "Write a whole .luau/.lua/.md file, replacing it if it exists (creates it otherwise). For small changes to an existing file prefer code_file_edit, which sends only the changed parts. Reindexes, never runs code. Only call when the user asks."
+    )]
+    async fn code_file_write(&self, Parameters(r): Parameters<FileCreateRequest>) -> CallToolResult {
+        let p = r.project_id.clone();
+        self.run(&p, move |db| {
+            let f = brain_indexer::write_file(&db, &r.project_id, &r.relative_path, &r.content)?;
+            Ok(serde_json::json!({"relative_path": f.relative_path, "bytes": f.content.len(), "symbols": f.symbols.len()}))
+        })
+        .await
+    }
+    #[tool(
+        description = "Delete a file from a project: it is moved to the project's .papelera folder (recoverable by the user) and removed from the index. Only call following an explicit user request, confirm=true."
+    )]
+    async fn code_file_delete(&self, Parameters(r): Parameters<FileDeleteRequest>) -> CallToolResult {
+        if !r.confirm {
+            return response::<()>(Err(error("confirmation_required", "Set confirm=true only after the user asked to delete this file")));
+        }
+        let p = r.project_id.clone();
+        self.run(&p, move |db| {
+            let moved = brain_indexer::trash_file(&db, &r.project_id, &r.relative_path)?;
+            Ok(serde_json::json!({"deleted": r.relative_path, "recoverable_at": moved}))
+        })
+        .await
+    }
+    #[tool(
+        description = "Update an existing .luau/.lua/.md file by sending ONLY the parts that change (old_text -> new_text, each old_text exactly once in the file), never the whole file. All-or-nothing, reindexes, never runs code. Use this instead of re-creating a file. Only call when the user asks to change that script."
+    )]
+    async fn code_file_edit(&self, Parameters(r): Parameters<FileEditRequest>) -> CallToolResult {
+        if r.edits.is_empty() || r.edits.len() > 200 {
+            return response::<()>(Err(error("invalid_input", "Give between 1 and 200 edits")));
+        }
+        let p = r.project_id.clone();
+        self.run(&p, move |db| {
+            let edits: Vec<_> = r.edits.into_iter().map(|e| (e.old_text, e.new_text)).collect();
+            let f = brain_indexer::edit_file(&db, &r.project_id, &r.relative_path, &edits)?;
+            Ok(serde_json::json!({"relative_path": f.relative_path, "bytes": f.content.len(), "symbols": f.symbols.len()}))
         })
         .await
     }

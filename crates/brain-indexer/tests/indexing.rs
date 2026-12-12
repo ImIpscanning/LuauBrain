@@ -192,3 +192,35 @@ fn scripts_larger_than_memory_limit_are_indexed() {
     assert_eq!((r.indexed, r.skipped), (1, 0));
     assert!(!brain_indexer::search(&db, &p.id, "hubMain", 5).unwrap().is_empty());
 }
+
+#[test]
+fn edit_replaces_only_unique_snippets_all_or_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("p");
+    std::fs::create_dir(&root).unwrap();
+    std::fs::write(root.join("Hub.lua"), "local speed = 1\nlocal x = 0\nlocal x = 0\n").unwrap();
+    let db = Database::open(tmp.path().join("t.sqlite3")).unwrap();
+    let p = db.add_project("t", &root).unwrap();
+    brain_indexer::index(&db, &p.id, &AtomicBool::new(false)).unwrap();
+    let e = |o: &str, n: &str| (o.to_string(), n.to_string());
+    assert!(brain_indexer::edit_file(&db, &p.id, "Hub.lua", &[e("speed = 1", "speed = 2"), e("local x = 0", "")]).is_err());
+    assert!(std::fs::read_to_string(root.join("Hub.lua")).unwrap().contains("speed = 1"), "nothing saved on failure");
+    brain_indexer::edit_file(&db, &p.id, "Hub.lua", &[e("speed = 1", "speed = 2")]).unwrap();
+    assert_eq!(std::fs::read_to_string(root.join("Hub.lua")).unwrap(), "local speed = 2\nlocal x = 0\nlocal x = 0\n");
+}
+
+#[test]
+fn write_overwrites_and_trash_is_recoverable() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("p");
+    std::fs::create_dir(&root).unwrap();
+    let db = Database::open(tmp.path().join("t.sqlite3")).unwrap();
+    let p = db.add_project("t", &root).unwrap();
+    brain_indexer::write_file(&db, &p.id, "src/A.lua", "return 1").unwrap();
+    brain_indexer::write_file(&db, &p.id, "src/A.lua", "return 2").unwrap();
+    assert_eq!(std::fs::read_to_string(root.join("src/A.lua")).unwrap(), "return 2");
+    let moved = brain_indexer::trash_file(&db, &p.id, "src/A.lua").unwrap();
+    assert!(!root.join("src/A.lua").exists());
+    assert_eq!(std::fs::read_to_string(moved).unwrap(), "return 2");
+    assert!(brain_indexer::search(&db, &p.id, "return", 5).unwrap().is_empty());
+}

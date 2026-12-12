@@ -58,3 +58,7 @@ Medido por CDP en la app real (Intel UHD 630, 1280x800 @125%): comandos Rust 4�
 ## Claude 2026-12-12 — importación por rutas (v0.2.9)
 
 `brain_indexer::import_paths` + herramienta MCP `code_file_import` (23): copia archivos/carpetas locales byte a byte con las reglas de `create_file` (refactorizadas en `new_file`). Test `import_copies_folders_byte_for_byte_and_never_overwrites`; probado vía `LuauBrain.exe --mcp`.
+
+## Claude 2026-12-12 — edición de scripts por MCP (v0.2.11)
+
+Por petición explícita del propietario: `code_file_edit` (`edit_file`, reemplazos únicos, todo-o-nada vía `save_file` con hash), `code_file_write` (`write_file`, reemplazo atómico) y `code_file_delete` (`trash_file`, confirm=true, mueve a `.papelera/`). También corregido en 0.2.10: el indexador usaba el límite de 64 KiB de memorias (`check_credentials` separado de `check_text`).
