@@ -35,7 +35,7 @@ export function SettingsView() {
       <div className="page-narrow settings">
         <nav className="settings-nav" aria-label="Secciones de ajustes">
           {SECTIONS.map(([id, label]) => (
-            <button key={id} className="nav-item" aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}><span>{label}</span></button>
+            <button key={id} aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}><span>{label}</span></button>
           ))}
         </nav>
         <div>

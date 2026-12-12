@@ -13,3 +13,8 @@ dist/
 /vendor/extracted/
 .claude/settings.local.json
 *.tsbuildinfo
+
+# MemPalace per-project files (issue #185)
+mempalace.yaml
+entities.json
+.playwright-mcp/

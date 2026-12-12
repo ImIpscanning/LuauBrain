@@ -7,7 +7,7 @@ import type { ViewId } from '../state/app';
 export interface NavEntry { id: ViewId; label: string; icon: LucideIcon; section: 'workspace' | 'knowledge' | 'system'; phase?: string }
 
 export const NAV: NavEntry[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, section: 'workspace' },
+  { id: 'dashboard', label: 'Home', icon: LayoutDashboard, section: 'workspace' },
   { id: 'blackhole', label: 'Black Hole', icon: Orbit, section: 'workspace' },
   { id: 'projects', label: 'Projects', icon: FolderGit2, section: 'workspace' },
   { id: 'search', label: 'Search', icon: Search, section: 'workspace' },

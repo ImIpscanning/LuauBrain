@@ -8,6 +8,7 @@ export interface BlackHoleHandle {
   focusRegion(name: string | null): void;
   zoomBy(f: number): void;
   reset(): void;
+  setOverlayOpen(open: boolean): void;
 }
 
 interface Props {
@@ -64,6 +65,7 @@ export const BlackHoleCanvas = forwardRef<BlackHoleHandle, Props>(function Black
     focusRegion: name => engine.current?.focusRegion(name),
     zoomBy: f => engine.current?.zoomBy(f),
     reset: () => engine.current?.resetCamera(),
+    setOverlayOpen: open => engine.current?.setOverlayOpen(open),
   }), []);
 
   return <div ref={host} className={className ?? 'bh-canvas'} />;
