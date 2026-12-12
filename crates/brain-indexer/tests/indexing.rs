@@ -177,3 +177,18 @@ fn import_copies_folders_byte_for_byte_and_never_overwrites() {
     assert!(again.imported.is_empty() && again.skipped.len() == 3);
     assert_eq!(brain_indexer::search(&db, &p.id, "a", 10).unwrap().is_empty(), false);
 }
+
+#[test]
+fn scripts_larger_than_memory_limit_are_indexed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("p");
+    std::fs::create_dir(&root).unwrap();
+    let big = "local function hubMain() return 1 end\n".to_string() + &"-- relleno del hub\n".repeat(9000);
+    assert!(big.len() > 150_000);
+    std::fs::write(root.join("Hub.lua"), &big).unwrap();
+    let db = Database::open(tmp.path().join("t.sqlite3")).unwrap();
+    let p = db.add_project("t", &root).unwrap();
+    let r = brain_indexer::index(&db, &p.id, &AtomicBool::new(false)).unwrap();
+    assert_eq!((r.indexed, r.skipped), (1, 0));
+    assert!(!brain_indexer::search(&db, &p.id, "hubMain", 5).unwrap().is_empty());
+}

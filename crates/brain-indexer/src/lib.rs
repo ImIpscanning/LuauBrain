@@ -111,7 +111,7 @@ pub fn index(db: &Database, project_id: &str, cancel: &AtomicBool) -> Result<Ind
         let code = String::from_utf8(bytes).ok().filter(|s| !s.contains('\0'));
         let analysis = code
             .as_ref()
-            .filter(|s| check_text("file", s, &[]).is_ok())
+            .filter(|s| check_credentials("file", s, &[]).is_ok())
             .and_then(|s| {
                 if ext == "md" {
                     Some(serde_json::json!({"symbols":[],"requires":[]}))

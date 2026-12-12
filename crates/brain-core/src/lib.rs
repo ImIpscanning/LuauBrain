@@ -113,7 +113,11 @@ pub fn check_text(title: &str, body: &str, tags: &[String]) -> Result<()> {
             "Title 1..256 bytes, body <=64KiB, <=32 tags of <=64 bytes",
         ));
     }
-    // Conservative guard for common pasted credentials; not a general secret detector.
+    check_credentials(title, body, tags)
+}
+
+/// Conservative guard for common pasted credentials; not a general secret detector. No size limit (also used for scripts).
+pub fn check_credentials(title: &str, body: &str, tags: &[String]) -> Result<()> {
     if [
         "-----BEGIN PRIVATE KEY",
         "-----BEGIN RSA PRIVATE KEY",
