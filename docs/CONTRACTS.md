@@ -35,6 +35,7 @@ Limits: title 1..256 bytes; body <=65536 bytes; <=32 tags each <=64 bytes; <=32 
 | `list_project_files` | `{projectId}` | `string[]` indexed relative paths |
 | `read_project_file` | `{projectId,relativePath}` | FileContent `{relative_path,content,hash,symbols}`; .luau/.lua/.md, <=50 MiB |
 | `save_project_file` | `{projectId,relativePath,content,expectedHash}` | FileContent; `conflict` if the file changed on disk; atomic write + reindex |
+| `delete_project_file` | `{projectId,relativePath}` | string (new location); moves the file to `<project>/.papelera/` (recoverable, never indexed) and reindexes |
 | `create_project_file` | `{projectId,relativePath,content}` | FileContent; never overwrites (`conflict`); names with token/secret/credential or a leading dot are refused |
 | `luau_diagnostics` | `{code}` | `LuauDiagnostic[]` syntax errors (full_moon) |
 | `list_mcp_clients` / `set_mcp_server` / `remove_mcp_server` / `connect_luaubrain` | see `mcp_clients.rs` | edit Claude Desktop / Claude Code `mcpServers` with a `.luaubrain.bak` copy |

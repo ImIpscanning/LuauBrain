@@ -43,6 +43,8 @@ export interface Backend {
   createManagedProject(name: string): Promise<Project>;
   /** New .luau/.lua/.md file inside the project; never overwrites. */
   createProjectFile(projectId: Id, relativePath: string, content: string): Promise<FileContent>;
+  /** Moves the file to <project>/.papelera/ (recoverable); returns where it went. */
+  deleteProjectFile(projectId: Id, relativePath: string): Promise<string>;
   /** Removes the project and its memories, history and index from LuauBrain. Never deletes user files. */
   removeProject(projectId: Id): Promise<void>;
   indexProject(projectId: Id): Promise<void>;

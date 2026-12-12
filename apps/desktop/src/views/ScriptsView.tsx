@@ -1,4 +1,4 @@
-import { Check, Copy, FileCode2, FilePlus2, FileText, Save, Search as SearchIcon, Upload } from 'lucide-react';
+import { Check, Copy, FileCode2, Trash2, FilePlus2, FileText, Save, Search as SearchIcon, Upload } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { onDrop, takeDrop } from '../lib/drop';
 import { normalizeError, type LuauDiagnostic } from '../api/backend';
@@ -114,6 +114,17 @@ export function ScriptsView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [files.data, allFiles.data, all, path]);
 
+  const remove = async () => {
+    if (!backend || !projectId || !file) return;
+    if (!window.confirm(`¿Eliminar ${file.relative_path}?${dirty ? ' Tiene cambios sin guardar.' : ''}\nSe moverá a la carpeta .papelera del proyecto (puedes recuperarlo).`)) return;
+    setError(null);
+    try {
+      await backend.deleteProjectFile(projectId, file.relative_path);
+      setPath(null); setFile(null); setText('');
+      files.reload(); allFiles.reload();
+    } catch (e) { setError(normalizeError(e)); }
+  };
+
   const save = async () => {
     if (!backend || !projectId || !file || !dirty || saving) return;
     setSaving(true); setError(null);
@@ -194,6 +205,7 @@ export function ScriptsView() {
                   <span className="mono">{file.relative_path}{dirty ? ' •' : ''}</span>
                   <span className="muted">{isLuau ? (text.length > 2_000_000 ? 'Archivo grande: sin revisión en directo' : diagnostics.length ? `${diagnostics.length} error(es) de sintaxis` : 'Sintaxis correcta') : 'Markdown'}</span>
                   <button className="btn btn-sm" onClick={() => { void navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}>{copied ? <Check /> : <Copy />}{copied ? 'Copiado' : 'Copiar código'}</button>
+                  <button className="btn btn-sm btn-danger" onClick={() => void remove()} title="Mueve el archivo a la carpeta .papelera del proyecto"><Trash2 />Eliminar</button>
                   <button className="btn btn-sm" disabled={!dirty || saving} onClick={() => void save()}><Save />{saving ? 'Guardando…' : 'Guardar'}</button>
                 </div>
                 <Editor value={text} onChange={setText} language={isLuau ? 'lua' : 'markdown'} diagnostics={isLuau && text.length <= 2_000_000 ? diagnostics : undefined} onSave={() => void save()} label={`Editor de ${file.relative_path}`} />

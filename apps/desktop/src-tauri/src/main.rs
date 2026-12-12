@@ -133,6 +133,10 @@ async fn create_managed_project(app: tauri::AppHandle, db: State<'_, Database>, 
     Ok(p)
 }
 #[tauri::command]
+async fn delete_project_file(db: State<'_, Database>, project_id: String, relative_path: String) -> Result<String> {
+    worker(db.inner().clone(), move |db| brain_indexer::trash_file(&db, &project_id, &relative_path)).await
+}
+#[tauri::command]
 async fn create_project_file(db: State<'_, Database>, project_id: String, relative_path: String, content: String) -> Result<brain_indexer::FileContent> {
     worker(db.inner().clone(), move |db| brain_indexer::create_file(&db, &project_id, &relative_path, &content)).await
 }
@@ -265,6 +269,7 @@ fn main() {
             list_project_files,
             create_managed_project,
             create_project_file,
+            delete_project_file,
             read_project_file,
             save_project_file,
             luau_diagnostics,
