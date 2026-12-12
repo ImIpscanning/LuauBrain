@@ -115,6 +115,7 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
         quality={settings.quality}
         maxFps={settings.maxFps}
         motion={motion}
+        reducedMotion={prefersReducedMotion(settings.motion)}
         label="Mapa 3D de conocimiento. Arrastra para rotar, rueda para hacer zoom."
         onSelect={pick}
         onFps={setFps}

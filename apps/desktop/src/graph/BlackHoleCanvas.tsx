@@ -16,6 +16,8 @@ interface Props {
   quality: Quality;
   maxFps: number;
   motion: boolean;
+  /** Rebuilds the engine; overrides the OS reduced-motion setting. */
+  reducedMotion: boolean;
   label: string;
   onSelect?(index: number | null, node: MapNode | null): void;
   onRegionChange?(name: string | null): void;
@@ -30,7 +32,7 @@ interface Props {
  * Callers must not pass an empty graph (the lens shader needs at least one region).
  */
 export const BlackHoleCanvas = forwardRef<BlackHoleHandle, Props>(function BlackHoleCanvas(props, ref) {
-  const { graph, quality, maxFps, motion, label, className } = props;
+  const { graph, quality, maxFps, motion, reducedMotion, label, className } = props;
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<BlackHole | null>(null);
   const callbacks = useRef(props);
@@ -46,6 +48,7 @@ export const BlackHoleCanvas = forwardRef<BlackHoleHandle, Props>(function Black
         readingPanel: true,
         quality,
         maxFps,
+        reducedMotion,
         label,
         onSelect: (node, info) => callbacks.current.onSelect?.(info.index, node),
         onRegionChange: name => callbacks.current.onRegionChange?.(name),
@@ -55,7 +58,7 @@ export const BlackHoleCanvas = forwardRef<BlackHoleHandle, Props>(function Black
       callbacks.current.onError?.(error);
     }
     return () => { engine.current?.destroy(); engine.current = null; };
-  }, [quality, maxFps, label]);
+  }, [quality, maxFps, reducedMotion, label]);
 
   useEffect(() => { engine.current?.update(graph); }, [graph]);
   useEffect(() => { engine.current?.setMotion(motion); }, [motion, quality, maxFps]);

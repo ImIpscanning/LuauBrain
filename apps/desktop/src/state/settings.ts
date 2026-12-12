@@ -22,7 +22,8 @@ export interface Settings {
 }
 
 const defaults = {
-  motion: 'system' as MotionPref,
+  // Windows often has system animations off for speed; the universe should still move unless the user asks otherwise.
+  motion: 'full' as MotionPref,
   quality: 'high' as Quality,
   maxFps: 60 as const,
   graphMode: 'auto' as GraphMode,
@@ -38,7 +39,15 @@ export const useSettings = create<Settings>()(persist(
     set: (key, value) => set({ [key]: value } as Partial<Settings>),
     reset: () => set(defaults),
   }),
-  { name: 'luaubrain.settings', version: 1 },
+  {
+    name: 'luaubrain.settings',
+    version: 2,
+    migrate: (state, version) => {
+      const s = state as { motion?: MotionPref };
+      if (version < 2 && s.motion === 'system') s.motion = 'full';
+      return s as Settings;
+    },
+  },
 ));
 
 export function prefersReducedMotion(pref: MotionPref): boolean {

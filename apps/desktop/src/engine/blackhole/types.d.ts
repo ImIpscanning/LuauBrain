@@ -17,6 +17,8 @@ export interface BlackHoleOptions {
   onMotionChange?: (enabled: boolean) => void;
   label?: string;
   quality?: Quality;
+  /** LuauBrain: overrides the OS prefers-reduced-motion setting. */
+  reducedMotion?: boolean;
   maxFps?: number;
 }
 export interface BlackHole {

@@ -30,7 +30,7 @@ export function createBlackHole(container, graph, options = {}) {
   const {onSelect, onRegionChange, onCoreClick, onFps, onMotionChange, readingPanel = true,
     label = 'Interactive 3D map of your notes. Drag to rotate, scroll to zoom.',
     // LuauBrain: 'high' = original; 'medium' = no WebGL sky, lens at 1x; 'low' = no sky, lens at .7x, fewer beads.
-    quality = 'high', maxFps = 0} = options;
+    quality = 'high', maxFps = 0, reducedMotion: reducedOverride} = options;
   const frameBudget = maxFps > 0 ? 1000 / maxFps : 0;
   let lastFrameAt = 0;
   const doc = container.ownerDocument, win = doc.defaultView;
@@ -79,7 +79,10 @@ export function createBlackHole(container, graph, options = {}) {
   let overlayOpen = false;
   let destroyed = false;
   let frameId = 0, pendingId = 0;
-  const reducedMotion = win.matchMedia('(prefers-reduced-motion: reduce)');
+  // LuauBrain: options.reducedMotion (boolean) overrides the OS setting, e.g. Windows with animations turned off.
+  const reducedMotion = typeof reducedOverride === 'boolean'
+    ? Object.assign(new EventTarget(), {matches: reducedOverride})
+    : win.matchMedia('(prefers-reduced-motion: reduce)');
   let glowEnabled = !reducedMotion.matches;
   const lensDprCap = quality === 'low' ? .7 : quality === 'medium' ? 1 : 1.5;
   const scene = {get view() { return view; }, get time() { return glowTime; }, get region() { return region; }, lensDprCap};
