@@ -128,7 +128,11 @@ export function createBlackHole(container, graph, options = {}) {
     Object.entries(regions).forEach(([name, r]) => {
       const own = pageOrbits.filter((_, i) => nodes[i].region === name);
       const mid = sectors[name].start + sectors[name].width / 2;
-      r.center = own.length ? [0, 1, 2].map(axis => own.reduce((sum, p) => sum + p[axis], 0) / own.length) : [.7 * Math.cos(mid), .63 * Math.sin(mid), 0];
+      // LuauBrain: a region's centre sits in the middle of its own sector at its nodes' mean distance, never on the
+      // black hole (the plain average of a wide sector, e.g. one project with most nodes, collapsed onto the centre).
+      const reach = own.length ? Math.max(.6, own.reduce((sum, p) => sum + Math.hypot(p[0], p[1] / .9), 0) / own.length) : .7;
+      const depth = own.length ? own.reduce((sum, p) => sum + p[2], 0) / own.length : 0;
+      r.center = [reach * Math.cos(mid), .9 * reach * Math.sin(mid), depth];
       r.spread = r.spread.map(v => v * .76);
     });
     neighbors = nodes.map(() => []);
