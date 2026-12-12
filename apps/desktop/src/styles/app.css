@@ -387,6 +387,7 @@ aside.side.reading { width: min(420px, calc(100% - 40px)); }
 .scripts-report .fail { color: #e5a1a1; }
 .scripts-report .btn { align-self: flex-end; }
 .scripts-project { width: 100%; margin-bottom: 8px; }
+.scripts-group { list-style: none; padding: 10px 8px 4px; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--text-dim, #8b8fa8); }
 :root[data-motion="reduce"] .sheet .page > *, :root[data-motion="reduce"] .row.interactive, :root[data-motion="reduce"] .brand-logo,
 :root[data-motion="reduce"] .scripts-report, :root[data-motion="reduce"] .scripts-new { animation: none !important; }
 :root[data-motion="reduce"] .pill:hover, :root[data-motion="reduce"] .row.interactive:hover { transform: none; }

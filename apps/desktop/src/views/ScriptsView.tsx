@@ -1,4 +1,4 @@
-import { FileCode2, FilePlus2, FileText, Save, Search as SearchIcon, Upload } from 'lucide-react';
+import { Check, Copy, FileCode2, FilePlus2, FileText, Save, Search as SearchIcon, Upload } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { onDrop, takeDrop } from '../lib/drop';
 import { normalizeError, type LuauDiagnostic } from '../api/backend';
@@ -10,6 +10,8 @@ import { useApp } from '../state/app';
 import { useDebounced } from './SearchView';
 
 /** Project file explorer + Monaco editor. Saves only when the file on disk is unchanged; never runs code. */
+const folderOf = (path: string) => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+
 export function ScriptsView() {
   const backend = useApp(s => s.backend);
   const activeProject = useApp(s => s.projectId);
@@ -18,12 +20,28 @@ export function ScriptsView() {
   const projectId = activeProject ?? projects.data?.[0]?.id ?? null;
   const [report, setReport] = useState<{ ok: string[]; failed: { name: string; why: string }[] } | null>(null);
   const files = useQuery(b => (projectId ? b.listProjectFiles(projectId) : Promise.resolve([])), [projectId]);
+  // Default view: the scripts of every project, grouped; choosing one project narrows the list.
+  const [all, setAll] = useState(true);
+  const allFiles = useQuery(b => Promise.all((projects.data ?? []).map(async p => {
+    return (await b.listProjectFiles(p.id)).map(path => ({ pid: p.id, project: p.name, path }))
+      .sort((a, b) => folderOf(a.path).localeCompare(folderOf(b.path)) || a.path.localeCompare(b.path));
+  })).then(x => x.flat()), [projects.data]);
+  // Once per visit, re-scan every project (incremental: unchanged files cost a hash) so files copied into a
+  // project folder by hand show up without pressing Reindexar. Not inside the query: indexing emits change
+  // events that refetch queries, which would loop.
+  const scanned = useRef(false);
+  useEffect(() => {
+    if (!backend || scanned.current || !projects.data?.length) return;
+    scanned.current = true;
+    void Promise.all(projects.data.map(p => backend.indexProject(p.id).catch(() => undefined)));
+  }, [backend, projects.data]);
   const [filter, setFilter] = useState('');
   const [path, setPath] = useState<string | null>(null);
   const [file, setFile] = useState<FileContent | null>(null);
   const [text, setText] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [diagnostics, setDiagnostics] = useState<LuauDiagnostic[]>([]);
   const dirty = file != null && text !== file.content;
   const isLuau = path != null && !path.endsWith('.md');
@@ -57,15 +75,15 @@ export function ScriptsView() {
       catch (e) { failed.push({ name: entry.path, why: normalizeError(e).message }); }
     }
     setReport({ ok, failed });
-    files.reload();
+    files.reload(); allFiles.reload();
     if (last) await open(last, true);
   };
 
-  const open = async (next: string, force = false) => {
-    if (!backend || !projectId || (next === path && !force)) return;
+  const open = async (next: string, force = false, pid = projectId) => {
+    if (!backend || !pid || (next === path && pid === projectId && !force)) return;
     if (dirty && !window.confirm('Hay cambios sin guardar. ¿Descartarlos?')) return;
     setError(null);
-    try { const f = await backend.readProjectFile(projectId, next); setPath(next); setFile(f); setText(f.content); setDiagnostics([]); }
+    try { const f = await backend.readProjectFile(pid, next); if (pid !== projectId) setProject(pid); setPath(next); setFile(f); setText(f.content); setDiagnostics([]); }
     catch (e) { setError(normalizeError(e)); }
   };
   const uploadFiles = async (picked: File[]) =>
@@ -82,12 +100,19 @@ export function ScriptsView() {
 
   // Choosing a project shows its script right away (first .luau/.lua, else the first file).
   useEffect(() => {
+    if (path) return;
+    if (all) {
+      const list = allFiles.data ?? [];
+      const first = list.find(f => f.pid === projectId && /\.luau?$/i.test(f.path)) ?? list.find(f => /\.luau?$/i.test(f.path)) ?? list[0];
+      if (first) void open(first.path, true, first.pid);
+      return;
+    }
     const list = files.data;
-    if (path || !list?.length) return;
+    if (!list?.length) return;
     const first = list.find(f => /\.luau?$/i.test(f)) ?? list[0];
     if (first) void open(first, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [files.data, path]);
+  }, [files.data, allFiles.data, all, path]);
 
   const save = async () => {
     if (!backend || !projectId || !file || !dirty || saving) return;
@@ -112,7 +137,8 @@ export function ScriptsView() {
         <div className="scripts">
           <aside className="card scripts-files" aria-label="Archivos">
             {(projects.data?.length ?? 0) > 1 && (
-              <select className="select scripts-project" aria-label="Proyecto de los scripts" value={projectId ?? ''} onChange={e => { setProject(e.target.value); setPath(null); setFile(null); setReport(null); }}>
+              <select className="select scripts-project" aria-label="Proyecto de los scripts" value={all ? '' : projectId ?? ''} onChange={e => { const v = e.target.value; setAll(!v); if (v) setProject(v); setPath(null); setFile(null); setReport(null); }}>
+                <option value="">Todos los proyectos</option>
                 {projects.data!.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             )}
@@ -138,15 +164,27 @@ export function ScriptsView() {
             )}
             <label className="field-search"><SearchIcon /><input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Filtrar archivos" aria-label="Filtrar archivos" /></label>
             {files.status === 'error' && <ErrorState error={files.error} onRetry={files.reload} what="los archivos" />}
-            {files.status === 'loading' && !files.data && <Skeleton rows={6} />}
-            {files.data && shown.length === 0 && <p className="muted">{files.data.length ? 'Ningún archivo coincide.' : 'Sin scripts todavía. Usa «Nuevo» o «Subir».'}</p>}
-            <ul role="listbox" aria-label="Archivos del proyecto">
+            {(all ? allFiles : files).status === 'loading' && !(all ? allFiles : files).data && <Skeleton rows={6} />}
+            {!all && files.data && shown.length === 0 && <p className="muted">{files.data.length ? 'Ningún archivo coincide.' : 'Sin scripts todavía. Usa «Nuevo» o «Subir».'}</p>}
+            {all ? (
+              <ul role="listbox" aria-label="Scripts de todos los proyectos">
+                {(allFiles.data ?? []).filter(f => !filter.trim() || `${f.project}/${f.path}`.toLowerCase().includes(filter.trim().toLowerCase())).map((f, i, list) => (
+                  [list[i - 1]?.pid !== f.pid || folderOf(list[i - 1]!.path) !== folderOf(f.path) ? (
+                    <li key={'h' + f.pid + folderOf(f.path)} className="scripts-group" aria-hidden="true">{f.project}{folderOf(f.path) ? ` / ${folderOf(f.path)}` : ''}</li>
+                  ) : null,
+                  <li key={f.pid + f.path} role="option" aria-selected={f.pid === projectId && f.path === path} className={`row interactive${f.pid === projectId && f.path === path ? ' active' : ''}`} onClick={() => void open(f.path, false, f.pid)} onKeyDown={e => { if (e.key === 'Enter') void open(f.path, false, f.pid); }} tabIndex={0} title={`${f.project} / ${f.path}`}>
+                    {f.path.endsWith('.md') ? <FileText /> : <FileCode2 />}<span className="mono">{f.path.split('/').pop()}</span>
+                  </li>,
+                ]))}
+                {allFiles.data?.length === 0 && <p className="muted">Sin scripts todavía. Usa «Nuevo» o «Subir».</p>}
+              </ul>
+            ) : <ul role="listbox" aria-label="Archivos del proyecto">
               {shown.map(f => (
                 <li key={f} role="option" aria-selected={f === path} className={`row interactive${f === path ? ' active' : ''}`} onClick={() => void open(f)} onKeyDown={e => { if (e.key === 'Enter') void open(f); }} tabIndex={0} title={f}>
                   {f.endsWith('.md') ? <FileText /> : <FileCode2 />}<span className="mono">{f}</span>
                 </li>
               ))}
-            </ul>
+            </ul>}
           </aside>
           <section className="card scripts-editor">
             {error != null && <ErrorState error={error} what="el archivo" />}
@@ -155,6 +193,7 @@ export function ScriptsView() {
                 <div className="scripts-bar">
                   <span className="mono">{file.relative_path}{dirty ? ' •' : ''}</span>
                   <span className="muted">{isLuau ? (text.length > 2_000_000 ? 'Archivo grande: sin revisión en directo' : diagnostics.length ? `${diagnostics.length} error(es) de sintaxis` : 'Sintaxis correcta') : 'Markdown'}</span>
+                  <button className="btn btn-sm" onClick={() => { void navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}>{copied ? <Check /> : <Copy />}{copied ? 'Copiado' : 'Copiar código'}</button>
                   <button className="btn btn-sm" disabled={!dirty || saving} onClick={() => void save()}><Save />{saving ? 'Guardando…' : 'Guardar'}</button>
                 </div>
                 <Editor value={text} onChange={setText} language={isLuau ? 'lua' : 'markdown'} diagnostics={isLuau && text.length <= 2_000_000 ? diagnostics : undefined} onSave={() => void save()} label={`Editor de ${file.relative_path}`} />

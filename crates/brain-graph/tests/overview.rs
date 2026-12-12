@@ -27,3 +27,15 @@ fn every_script_gets_a_star_before_functions_fill_the_cap() {
     assert!(g.nodes.iter().any(|n| n.label == "Z_Hub.lua"), "the last script is still searchable");
     assert!(g.nodes.len() <= 10);
 }
+
+#[test]
+fn overview_has_no_fixed_100_cap() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = brain_memory::Database::open(dir.path().join("db.sqlite3")).unwrap();
+    let p = brain_indexer::create_managed_project_in(&db, "g", dir.path()).unwrap();
+    for i in 0..250 { std::fs::write(p.root.join(format!("S{i}.lua")), "return 1").unwrap(); }
+    brain_indexer::index(&db, &p.id, &std::sync::atomic::AtomicBool::new(false)).unwrap();
+    let g = brain_graph::overview(&db, Some(p.id.clone()), 1_000_000).unwrap();
+    assert_eq!(g.nodes.len(), 250);
+    assert!(!g.truncated);
+}

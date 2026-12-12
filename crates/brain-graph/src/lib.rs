@@ -42,19 +42,25 @@ pub struct Graph {
 /// GUI overview only; MCP graph queries retain a mandatory project and focus.
 pub fn overview(db: &Database, project: Option<String>, max: u32) -> Result<Graph> {
     let project_scope = project.clone();
-    let page = db.list_view(MemoryViewRequest {
-        project_id: project,
-        kind: None,
-        state: Some(MemoryState::Active),
-        limit: max,
-        cursor: None,
-    })?;
-    let truncated = page.next_cursor.is_some();
-    let nodes: Vec<_> = page
-        .items
-        .into_iter()
-        .map(|m| Node { created_at: Some(m.created_at), ..Node::new(m.id, m.project_id, m.kind, m.title) })
-        .collect();
+    // No fixed cap: memories are read page by page (100 each) up to `max` (the desktop asks for everything).
+    let mut nodes: Vec<Node> = Vec::new();
+    let mut cursor = None;
+    let truncated = loop {
+        let page = db.list_view(MemoryViewRequest {
+            project_id: project.clone(),
+            kind: None,
+            state: Some(MemoryState::Active),
+            limit: 100,
+            cursor,
+        })?;
+        for m in page.items {
+            if nodes.len() < max as usize {
+                nodes.push(Node { created_at: Some(m.created_at), ..Node::new(m.id, m.project_id, m.kind, m.title) });
+            }
+        }
+        if nodes.len() >= max as usize { break page.next_cursor.is_some(); }
+        match page.next_cursor { Some(c) => cursor = Some(c), None => break false }
+    };
     let ids: HashSet<_> = nodes.iter().map(|n| n.id.as_str()).collect();
     let c = db.connect()?;
     let mut edges = Vec::new();
@@ -69,7 +75,7 @@ pub fn overview(db: &Database, project: Option<String>, max: u32) -> Result<Grap
         .map_err(internal)?;
     for edge in rows {
         let edge = edge.map_err(internal)?;
-        if edges.len() >= 300 {
+        if edges.len() >= (max as usize).saturating_mul(4).max(300) {
             break;
         }
         if ids.contains(edge.source.as_str()) && ids.contains(edge.target.as_str()) {
@@ -77,7 +83,6 @@ pub fn overview(db: &Database, project: Option<String>, max: u32) -> Result<Grap
         }
     }
     drop(s);
-    let mut nodes = nodes;
     let code_truncated = add_code_nodes(&c, project_scope.as_deref(), max, &mut nodes, &mut edges)?;
     let truncated = truncated || code_truncated;
     Ok(Graph {

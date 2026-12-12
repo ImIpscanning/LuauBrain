@@ -44,7 +44,8 @@ export function adaptGraph(graph: Graph, options: AdaptOptions): AdaptedGraph {
     degree.set(e.source, (degree.get(e.source) ?? 0) + 1);
     degree.set(e.target, (degree.get(e.target) ?? 0) + 1);
   }
-  const ranked = visible.length > maxNodes
+  // 0 = no limit.
+  const ranked = maxNodes > 0 && visible.length > maxNodes
     ? [...visible].sort((a, b) => (degree.get(b.id) ?? 0) + b.weight - ((degree.get(a.id) ?? 0) + a.weight) || a.id.localeCompare(b.id)).slice(0, maxNodes)
     : visible;
   // Stable order by id so updates keep star positions.

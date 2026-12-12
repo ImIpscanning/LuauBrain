@@ -41,10 +41,11 @@ export const useSettings = create<Settings>()(persist(
   }),
   {
     name: 'luaubrain.settings',
-    version: 2,
+    version: 4,
     migrate: (state, version) => {
-      const s = state as { motion?: MotionPref };
+      const s = state as { motion?: MotionPref; maxNodes?: number };
       if (version < 2 && s.motion === 'system') s.motion = 'full';
+      if (version < 4 && !s.maxNodes) s.maxNodes = 400; // 0.2.13 briefly had «sin límite»
       return s as Settings;
     },
   },
