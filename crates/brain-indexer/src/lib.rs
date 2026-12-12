@@ -307,3 +307,72 @@ pub fn search(db: &Database, project: &str, query: &str, max: u32) -> Result<Vec
     })
     .collect()
 }
+
+#[derive(Debug, serde::Serialize)]
+pub struct FileContent {
+    pub relative_path: String,
+    pub content: String,
+    pub hash: String,
+    /// Functions and other symbols of a Luau file (empty when it does not parse).
+    pub symbols: Vec<brain_luau::Symbol>,
+}
+
+/// Indexed text files of a project, sorted by path.
+pub fn project_files(db: &Database, project: &str) -> Result<Vec<String>> {
+    db.project(project)?;
+    let c = db.connect()?;
+    let mut s = c
+        .prepare("SELECT path FROM code_files WHERE project_id=?1 ORDER BY path LIMIT 5000")
+        .map_err(internal)?;
+    s.query_map([project], |r| r.get(0))
+        .map_err(internal)?
+        .collect::<std::result::Result<_, _>>()
+        .map_err(internal)
+}
+
+/// Resolves an indexed relative path to an existing file inside the project root.
+fn safe_path(db: &Database, project: &str, relative: &str) -> Result<std::path::PathBuf> {
+    let root = db.project(project)?.root;
+    let rel = Path::new(relative);
+    let plain = rel.components().all(|c| matches!(c, std::path::Component::Normal(_)));
+    let ext = rel.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if relative.is_empty() || relative.len() > 1024 || !plain || excluded(rel) || !matches!(ext.as_str(), "luau" | "lua" | "md") {
+        return Err(error("invalid_path", "Expected a .luau, .lua or .md path inside the project"));
+    }
+    let full = root
+        .join(rel)
+        .canonicalize()
+        .map_err(|_| error("not_found", "File not found"))?;
+    if !full.starts_with(&root) || !full.is_file() {
+        return Err(error("invalid_path", "Path escapes the project root"));
+    }
+    Ok(full)
+}
+
+pub fn read_file(db: &Database, project: &str, relative: &str) -> Result<FileContent> {
+    let bytes = std::fs::read(safe_path(db, project, relative)?).map_err(internal)?;
+    if bytes.len() > MAX_BODY_BYTES {
+        return Err(error("invalid_input", "File too large to edit"));
+    }
+    let hash = format!("{:x}", Sha256::digest(&bytes));
+    let content = String::from_utf8(bytes).map_err(|_| error("invalid_input", "File is not UTF-8 text"))?;
+    let symbols = if relative.ends_with(".md") { Vec::new() } else { brain_luau::analyze(&content).map(|a| a.symbols).unwrap_or_default() };
+    Ok(FileContent { relative_path: relative.into(), content, hash, symbols })
+}
+
+/// Saves only if the file on disk still has `expected_hash` (no lost external edits), then reindexes.
+pub fn save_file(db: &Database, project: &str, relative: &str, content: &str, expected_hash: &str) -> Result<FileContent> {
+    let full = safe_path(db, project, relative)?;
+    if content.len() > MAX_BODY_BYTES {
+        return Err(error("invalid_input", "File too large to save"));
+    }
+    let current = std::fs::read(&full).map_err(internal)?;
+    if format!("{:x}", Sha256::digest(&current)) != expected_hash {
+        return Err(error("revision_conflict", "The file changed on disk; reload it before saving"));
+    }
+    let tmp = full.with_extension("luaubrain.tmp");
+    std::fs::write(&tmp, content).map_err(internal)?;
+    std::fs::rename(&tmp, &full).map_err(internal)?;
+    index(db, project, &AtomicBool::new(false))?;
+    read_file(db, project, relative)
+}

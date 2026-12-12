@@ -124,6 +124,26 @@ impl Database {
             .map_err(internal)?;
         decode(&data.ok_or_else(|| error("not_found", "Project not found"))?)
     }
+    /// Removes a project and everything LuauBrain stored for it (memories, history, index, edges).
+    /// Files on disk are never touched.
+    pub fn remove_project(&self, project_id: &str) -> Result<()> {
+        self.project(project_id)?;
+        let mut c = self.connect()?;
+        let tx = c
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(internal)?;
+        for sql in [
+            "DELETE FROM graph_edges WHERE project_id=?1",
+            "DELETE FROM memory_versions WHERE memory_id IN (SELECT id FROM memories WHERE project_id=?1)",
+            "DELETE FROM memories WHERE project_id=?1",
+            "DELETE FROM code_files WHERE project_id=?1",
+            "DELETE FROM audit WHERE project_id=?1",
+            "DELETE FROM projects WHERE id=?1",
+        ] {
+            tx.execute(sql, [project_id]).map_err(internal)?;
+        }
+        tx.commit().map_err(internal)
+    }
     pub fn projects(&self) -> Result<Vec<Project>> {
         let c = self.connect()?;
         let mut s = c

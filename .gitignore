@@ -14,3 +14,4 @@
 mempalace.yaml
 entities.json
 .playwright-mcp/
+apps/desktop/src-tauri/target-next/

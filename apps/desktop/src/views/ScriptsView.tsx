@@ -1,0 +1,105 @@
+import { FileCode2, FileText, Save, Search as SearchIcon } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { normalizeError, type LuauDiagnostic } from '../api/backend';
+import type { FileContent } from '../api/contracts';
+import { EmptyState, ErrorState, Skeleton } from '../components/ui';
+import { Editor, revealLine } from '../Editor';
+import { useQuery } from '../lib/useQuery';
+import { useApp } from '../state/app';
+import { useDebounced } from './SearchView';
+
+/** Project file explorer + Monaco editor. Saves only when the file on disk is unchanged; never runs code. */
+export function ScriptsView() {
+  const backend = useApp(s => s.backend);
+  const activeProject = useApp(s => s.projectId);
+  const projects = useQuery(b => b.listProjects(), []);
+  const projectId = activeProject ?? projects.data?.[0]?.id ?? null;
+  const files = useQuery(b => (projectId ? b.listProjectFiles(projectId) : Promise.resolve([])), [projectId]);
+  const [filter, setFilter] = useState('');
+  const [path, setPath] = useState<string | null>(null);
+  const [file, setFile] = useState<FileContent | null>(null);
+  const [text, setText] = useState('');
+  const [error, setError] = useState<unknown>(null);
+  const [saving, setSaving] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<LuauDiagnostic[]>([]);
+  const dirty = file != null && text !== file.content;
+  const isLuau = path != null && !path.endsWith('.md');
+  const checked = useDebounced(text, 400);
+
+  useEffect(() => { useApp.getState().setUnsavedChanges(dirty); }, [dirty]);
+  useEffect(() => () => useApp.getState().setUnsavedChanges(false), []);
+  useEffect(() => {
+    if (!backend || !isLuau || !file) return;
+    let alive = true;
+    backend.checkLuau(checked).then(d => { if (alive) setDiagnostics(d); }, () => { if (alive) setDiagnostics([]); });
+    return () => { alive = false; };
+  }, [backend, checked, isLuau, file]);
+
+  const open = async (next: string) => {
+    if (!backend || !projectId || next === path) return;
+    if (dirty && !window.confirm('Hay cambios sin guardar. ¿Descartarlos?')) return;
+    setError(null);
+    try { const f = await backend.readProjectFile(projectId, next); setPath(next); setFile(f); setText(f.content); setDiagnostics([]); }
+    catch (e) { setError(normalizeError(e)); }
+  };
+  const save = async () => {
+    if (!backend || !projectId || !file || !dirty || saving) return;
+    setSaving(true); setError(null);
+    try { const f = await backend.saveProjectFile(projectId, file.relative_path, text, file.hash); setFile(f); setText(f.content); }
+    catch (e) { setError(normalizeError(e)); }
+    finally { setSaving(false); }
+  };
+
+  const shown = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    return (files.data ?? []).filter(f => !q || f.toLowerCase().includes(q));
+  }, [files.data, filter]);
+  const functions = (file?.symbols ?? []).filter(s => s.kind.includes('function'));
+
+  return (
+    <div className="page">
+      <div className="page-head"><div><h2>Scripts</h2><p>Archivos indexados del proyecto activo. Ctrl+S guarda; LuauBrain nunca ejecuta tus scripts.</p></div></div>
+      {projects.status === 'ok' && !projectId ? (
+        <div className="card"><EmptyState icon={<FileCode2 />} title="Sin proyectos">Añade un proyecto en Projects para ver sus scripts.</EmptyState></div>
+      ) : (
+        <div className="scripts">
+          <aside className="card scripts-files" aria-label="Archivos">
+            <label className="field-search"><SearchIcon /><input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Filtrar archivos" aria-label="Filtrar archivos" /></label>
+            {files.status === 'error' && <ErrorState error={files.error} onRetry={files.reload} what="los archivos" />}
+            {files.status === 'loading' && !files.data && <Skeleton rows={6} />}
+            {files.data && shown.length === 0 && <p className="muted">{files.data.length ? 'Ningún archivo coincide.' : 'Sin archivos indexados. Reindexa el proyecto.'}</p>}
+            <ul role="listbox" aria-label="Archivos del proyecto">
+              {shown.map(f => (
+                <li key={f} role="option" aria-selected={f === path} className={`row interactive${f === path ? ' active' : ''}`} onClick={() => void open(f)} onKeyDown={e => { if (e.key === 'Enter') void open(f); }} tabIndex={0} title={f}>
+                  {f.endsWith('.md') ? <FileText /> : <FileCode2 />}<span className="mono">{f}</span>
+                </li>
+              ))}
+            </ul>
+          </aside>
+          <section className="card scripts-editor">
+            {error != null && <ErrorState error={error} what="el archivo" />}
+            {!file ? <EmptyState icon={<FileCode2 />} title="Elige un archivo">Se abrirá aquí con resaltado y diagnósticos de sintaxis.</EmptyState> : (
+              <>
+                <div className="scripts-bar">
+                  <span className="mono">{file.relative_path}{dirty ? ' •' : ''}</span>
+                  <span className="muted">{isLuau ? (diagnostics.length ? `${diagnostics.length} error(es) de sintaxis` : 'Sintaxis correcta') : 'Markdown'}</span>
+                  <button className="btn btn-sm" disabled={!dirty || saving} onClick={() => void save()}><Save />{saving ? 'Guardando…' : 'Guardar'}</button>
+                </div>
+                <Editor value={text} onChange={setText} language={isLuau ? 'lua' : 'markdown'} diagnostics={isLuau ? diagnostics : undefined} onSave={() => void save()} label={`Editor de ${file.relative_path}`} />
+              </>
+            )}
+          </section>
+          {file && isLuau && (
+            <aside className="card scripts-symbols" aria-label="Funciones">
+              <h4>Funciones</h4>
+              {functions.length === 0 ? <p className="muted">Ninguna.</p> : (
+                <ul>{functions.map(s => <li key={`${s.name}:${s.start_line}`}><button className="btn btn-sm btn-ghost" onClick={() => revealLine(s.start_line)}>{s.name}<span className="muted"> :{s.start_line}</span></button></li>)}</ul>
+              )}
+              {diagnostics.length > 0 && <><h4>Errores</h4><ul>{diagnostics.map((d, i) => <li key={i}><button className="btn btn-sm btn-ghost" onClick={() => revealLine(d.start_line)}>L{d.start_line}: {d.message}</button></li>)}</ul></>}
+            </aside>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

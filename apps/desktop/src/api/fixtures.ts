@@ -95,7 +95,9 @@ export function createFixtureBackend(): Backend {
       const ids = new Set(nodes.map(n => n.id));
       return delay({ nodes, edges: db.edges.filter(e => ids.has(e.source) && ids.has(e.target)) });
     },
+    listProjectFiles: () => notImplemented('list_project_files'),
     readProjectFile: () => notImplemented('read_project_file'),
+    checkLuau: () => notImplemented('luau_diagnostics'),
     saveProjectFile: () => notImplemented('save_project_file'),
     getMcpStatus: () => delay(mcp),
     listMcpClients: () => notImplemented('list_mcp_clients'),

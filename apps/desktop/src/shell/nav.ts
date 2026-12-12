@@ -11,7 +11,7 @@ export const NAV: NavEntry[] = [
   { id: 'blackhole', label: 'Black Hole', icon: Orbit, section: 'workspace' },
   { id: 'projects', label: 'Projects', icon: FolderGit2, section: 'workspace' },
   { id: 'search', label: 'Search', icon: Search, section: 'workspace' },
-  { id: 'vault', label: 'Code Vault', icon: Archive, section: 'knowledge', phase: 'F4' },
+  { id: 'vault', label: 'Scripts', icon: Archive, section: 'workspace' },
   { id: 'notes', label: 'Notes', icon: FileText, section: 'knowledge', phase: 'F3' },
   { id: 'memory', label: 'Memory', icon: Brain, section: 'knowledge' },
   { id: 'snippets', label: 'Snippets', icon: Scissors, section: 'knowledge', phase: 'F4' },

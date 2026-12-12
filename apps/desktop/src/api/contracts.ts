@@ -130,6 +130,7 @@ export interface FileContent {
   content: string;
   /** Content hash used for optimistic concurrency on save (external-change detection). */
   hash: string;
+  symbols?: { name: string; kind: string; start_line: number; end_line: number }[];
 }
 
 /** PROPOSED: aggregated counters for the dashboard, computed by Rust from the DB. */

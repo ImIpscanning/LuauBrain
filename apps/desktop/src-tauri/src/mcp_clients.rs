@@ -9,8 +9,18 @@ const CLIENTS: [(&str, &str); 2] = [("claude_desktop", "Claude Desktop"), ("clau
 fn config_path(client: &str) -> Result<PathBuf> {
     let env = |k: &str| std::env::var_os(k).map(PathBuf::from).ok_or_else(|| error("invalid_path", format!("{k} is not set")));
     match client {
-        // shortcut: Microsoft Store builds of Claude Desktop keep the file under %LOCALAPPDATA%\Packages; add that path if users report it.
-        "claude_desktop" => Ok(env("APPDATA")?.join("Claude").join("claude_desktop_config.json")),
+        // Newer (Store/MSIX) Claude Desktop reads %LOCALAPPDATA%\Claude-Data\claude_<id>\; older builds read %APPDATA%\Claude.
+        "claude_desktop" => {
+            let store = env("LOCALAPPDATA").ok().and_then(|d| std::fs::read_dir(d.join("Claude-Data")).ok()).and_then(|it| {
+                it.flatten()
+                    .map(|e| e.path())
+                    .find(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("claude_")) && p.join("claude_desktop_config.json").is_file())
+            });
+            Ok(match store {
+                Some(dir) => dir.join("claude_desktop_config.json"),
+                None => env("APPDATA")?.join("Claude").join("claude_desktop_config.json"),
+            })
+        }
         "claude_code" => Ok(env("USERPROFILE").or_else(|_| env("HOME"))?.join(".claude.json")),
         _ => Err(error("invalid_input", "Unknown MCP client")),
     }

@@ -1,7 +1,7 @@
 import {invoke} from '@tauri-apps/api/core';
 import {listen,type UnlistenFn} from '@tauri-apps/api/event';
-import {BackendError,normalizeError,type Backend,type BackendEvent} from './backend';
-import type {Graph,McpClient,McpStatus,Memory,Page,Project,SearchHit,Stats} from './contracts';
+import {BackendError,normalizeError,type Backend,type BackendEvent,type LuauDiagnostic} from './backend';
+import type {FileContent,Graph,McpClient,McpStatus,Memory,Page,Project,SearchHit,Stats} from './contracts';
 import type {Contracts,MemoryKind,MemoryViewRequest,SearchViewRequest,StoreMemory} from '../../../../packages/contracts/src/generated';
 
 async function call<T>(command:string,args?:Record<string,unknown>):Promise<T>{
@@ -22,7 +22,7 @@ export function createTauriBackend():Backend{
     kind:'tauri',
     listProjects:async()=> (await call<Contracts['project'][]>('list_projects')).map(p=>({...p,index_state:'unknown'})),
     addProject:async(name,root)=>{const p=await call<Contracts['project']>('add_project',{name,root});emit({type:'project_changed',payload:{project_id:p.id}});return {...p,index_state:'unknown'} as Project;},
-    removeProject:()=>Promise.reject(new BackendError('not_implemented','Retirar proyectos requiere acordar el destino de sus memorias.')),
+    removeProject:async projectId=>{await call('remove_project',{projectId});emit({type:'project_changed',payload:{project_id:projectId}});},
     indexProject:async projectId=>{
       const progress=(done:number)=>emit({type:'index_progress',payload:{project_id:projectId,done,total:1,current_path:null}});
       progress(0);try{await call('index_project',{projectId});}finally{progress(1);}
@@ -52,8 +52,10 @@ export function createTauriBackend():Backend{
       const degree=new Map<string,number>();for(const e of graph.edges){degree.set(e.source,(degree.get(e.source)??0)+1);degree.set(e.target,(degree.get(e.target)??0)+1);}
       return {...graph,nodes:graph.nodes.map(n=>({...n,weight:1+(degree.get(n.id)??0)}))};
     },
-    readProjectFile:()=>Promise.reject(new BackendError('not_implemented','La lectura de archivos del proyecto aún no está disponible.')),
-    saveProjectFile:()=>Promise.reject(new BackendError('not_implemented','El guardado seguro de archivos aún no está disponible.')),
+    listProjectFiles:projectId=>call<string[]>('list_project_files',{projectId}),
+    readProjectFile:(projectId,relativePath)=>call<FileContent>('read_project_file',{projectId,relativePath}),
+    saveProjectFile:(projectId,relativePath,content,expectedHash)=>call<FileContent>('save_project_file',{projectId,relativePath,content,expectedHash}),
+    checkLuau:code=>call<LuauDiagnostic[]>('luau_diagnostics',{code}),
     getMcpStatus:()=>call<McpStatus>('get_mcp_status'),
     listMcpClients:()=>call<McpClient[]>('list_mcp_clients'),
     setMcpServer:(client,name,server)=>call('set_mcp_server',{client,name,server}),

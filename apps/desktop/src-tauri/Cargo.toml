@@ -14,6 +14,7 @@ tauri = { version = "2", features = [] }
 brain-core = { path = "../../../crates/brain-core" }
 brain-memory = { path = "../../../crates/brain-memory" }
 brain-indexer = { path = "../../../crates/brain-indexer" }
+brain-luau = { path = "../../../crates/brain-luau" }
 brain-graph = { path = "../../../crates/brain-graph" }
 brain-mcp = { path = "../../../crates/brain-mcp" }
 tokio = { version = "1", features = ["rt-multi-thread"] }

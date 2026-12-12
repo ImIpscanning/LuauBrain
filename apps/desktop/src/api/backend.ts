@@ -39,7 +39,7 @@ export interface Backend {
   readonly kind: 'tauri' | 'fixtures' | 'none';
   listProjects(): Promise<Project[]>;
   addProject(name: string, root: string): Promise<Project>;
-  /** PROPOSED: removes LuauBrain's record and index only. Never deletes user files. */
+  /** Removes the project and its memories, history and index from LuauBrain. Never deletes user files. */
   removeProject(projectId: Id): Promise<void>;
   indexProject(projectId: Id): Promise<void>;
   search(params: SearchParams): Promise<Page<SearchHit>>;
@@ -49,7 +49,11 @@ export interface Backend {
   saveMemory(input: SaveMemoryInput): Promise<Memory>;
   deleteMemory(projectId: Id, id: Id, confirm: boolean): Promise<void>;
   getGraph(params: GraphParams): Promise<Graph>;
+  /** Indexed .luau/.lua/.md files of a project, relative paths. */
+  listProjectFiles(projectId: Id): Promise<string[]>;
   readProjectFile(projectId: Id, relativePath: string): Promise<FileContent>;
+  /** Syntax diagnostics from the Rust parser (1-based). */
+  checkLuau(code: string): Promise<LuauDiagnostic[]>;
   saveProjectFile(projectId: Id, relativePath: string, content: string, expectedHash: string): Promise<FileContent>;
   getMcpStatus(): Promise<McpStatus>;
   listMcpClients(): Promise<McpClient[]>;
@@ -78,3 +82,5 @@ export function normalizeError(error: unknown, command?: string): BackendError {
 export function isNotImplemented(error: unknown): boolean {
   return error instanceof BackendError && (error.code === 'not_implemented' || error.code === 'backend_unavailable');
 }
+
+export interface LuauDiagnostic { message: string; start_line: number; start_column: number; end_line: number; end_column: number }

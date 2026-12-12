@@ -210,12 +210,56 @@ fn add_code_nodes(
             edges.push(edge(fid.clone(), sid, "defines", "parsed"));
         }
         for req in a["requires"].as_array().into_iter().flatten() {
-            if let Some(target) = req["resolved_path"].as_str().map(|t| file_id(project_id, t)) {
-                if files.contains(&target) {
-                    edges.push(edge(fid.clone(), target, "requires", req["provenance"].as_str().unwrap_or("parsed")));
+            let resolved = req["resolved_path"].as_str().map(|t| (file_id(project_id, t), "parsed", 1.0));
+            // Roblox requires name instances, not paths: match the last name to a unique file of the project.
+            let inferred = || {
+                let name = require_target_name(req["expression"].as_str()?)?;
+                let mut hits = rows.iter().filter(|(p, path, _)| p == project_id && module_name(path) == name);
+                let (_, path, _) = hits.next()?;
+                hits.next().is_none().then(|| (file_id(project_id, path), "inferred", 0.7))
+            };
+            if let Some((target, provenance, confidence)) = resolved.or_else(inferred) {
+                if files.contains(&target) && target != fid {
+                    edges.push(Edge { confidence, ..edge(fid.clone(), target, "requires", provenance) });
                 }
             }
         }
     }
     Ok(truncated)
+}
+
+/// Module name of a file: its stem, or the folder name for `init` files (Rojo convention).
+fn module_name(path: &str) -> String {
+    let parts: Vec<&str> = path.split('/').collect();
+    let stem = parts.last().map(|f| f.split('.').next().unwrap_or(f)).unwrap_or("");
+    if stem.eq_ignore_ascii_case("init") && parts.len() > 1 {
+        parts[parts.len() - 2].to_string()
+    } else {
+        stem.to_string()
+    }
+}
+
+/// Last instance/module name in a require expression: `script.Parent.Utils`, `x:WaitForChild("Utils")`, `"./Utils"`.
+fn require_target_name(expression: &str) -> Option<String> {
+    const SKIP: [&str; 8] = ["WaitForChild", "FindFirstChild", "GetService", "Parent", "script", "game", "luau", "lua"];
+    expression
+        .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .filter(|t| !t.is_empty() && !SKIP.contains(t))
+        .last()
+        .map(str::to_string)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn require_names() {
+        assert_eq!(require_target_name("script.Parent.Utils").as_deref(), Some("Utils"));
+        assert_eq!(require_target_name(r#"game:GetService("ReplicatedStorage"):WaitForChild("Net")"#).as_deref(), Some("Net"));
+        assert_eq!(require_target_name(r#""./shared/Maid.luau""#).as_deref(), Some("Maid"));
+        assert_eq!(require_target_name("script.Parent"), None);
+        assert_eq!(module_name("src/Shared/Maid.luau"), "Maid");
+        assert_eq!(module_name("src/Net/init.lua"), "Net");
+    }
 }

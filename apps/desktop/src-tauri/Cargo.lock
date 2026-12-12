@@ -2149,6 +2149,7 @@ dependencies = [
  "brain-core",
  "brain-graph",
  "brain-indexer",
+ "brain-luau",
  "brain-mcp",
  "brain-memory",
  "serde",

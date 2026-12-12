@@ -331,3 +331,22 @@ aside.side.reading { width: min(420px, calc(100% - 40px)); }
 .palette-item .meta { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
 .palette-foot { display: flex; gap: 14px; padding: 9px 18px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; }
 .editor { height: 280px; min-height: 180px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+
+/* Scripts: file list · editor · symbols */
+.scripts { display: grid; grid-template-columns: minmax(200px, 260px) 1fr minmax(160px, 220px); gap: 12px; height: calc(100vh - 220px); min-height: 360px; }
+.scripts > .card { min-height: 0; overflow: auto; }
+.scripts-files ul, .scripts-symbols ul { list-style: none; margin: 0; padding: 0; }
+.scripts-files .row { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.scripts-files .row.active { background: rgba(255,255,255,.08); }
+.scripts-files .row svg { width: 14px; flex: none; }
+.scripts-files .row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.field-search { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.field-search svg { width: 14px; opacity: .6; }
+.field-search input { flex: 1; background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; color: inherit; }
+.scripts-editor { display: flex; flex-direction: column; gap: 8px; }
+.scripts-editor .editor { flex: 1; height: auto; }
+.scripts-bar { display: flex; gap: 12px; align-items: center; }
+.scripts-bar .mono { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scripts-symbols h4 { margin: 4px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
+.scripts-symbols button { width: 100%; justify-content: flex-start; text-align: left; white-space: normal; }
+@media (max-width: 900px) { .scripts { grid-template-columns: 1fr; height: auto; } .scripts-editor .editor { height: 420px; } }

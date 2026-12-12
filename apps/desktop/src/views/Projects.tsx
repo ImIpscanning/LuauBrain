@@ -52,7 +52,7 @@ function RemoveDialog({ project, onClose }: { project: Project; onClose(): void 
       <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="rm-title">
         <h3 id="rm-title">Quitar «{project.name}» de LuauBrain</h3>
         <p className="muted" style={{ margin: 0 }}>
-          Se elimina el registro y el índice del proyecto en LuauBrain. <strong style={{ color: 'var(--text-0)' }}>Tus archivos en
+          Se borran de LuauBrain el proyecto, su índice y sus memorias (no se puede deshacer; usa una copia de seguridad si las quieres conservar). <strong style={{ color: 'var(--text-0)' }}>Tus archivos en
           <span className="mono"> {project.root} </span>no se borran.</strong>
         </p>
         {error != null && <ErrorState error={error} what="el proyecto" />}

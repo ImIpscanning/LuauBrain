@@ -115,6 +115,29 @@ async fn delete_memory(
     Ok(())
 }
 #[tauri::command]
+async fn remove_project(app: tauri::AppHandle, db: State<'_, Database>, project_id: String) -> Result<()> {
+    let id = project_id.clone();
+    worker(db.inner().clone(), move |db| db.remove_project(&id)).await?;
+    let _ = tauri::Emitter::emit(&app, "project_changed", serde_json::json!({"project_id": project_id}));
+    Ok(())
+}
+#[tauri::command]
+async fn list_project_files(db: State<'_, Database>, project_id: String) -> Result<Vec<String>> {
+    worker(db.inner().clone(), move |db| brain_indexer::project_files(&db, &project_id)).await
+}
+#[tauri::command]
+async fn read_project_file(db: State<'_, Database>, project_id: String, relative_path: String) -> Result<brain_indexer::FileContent> {
+    worker(db.inner().clone(), move |db| brain_indexer::read_file(&db, &project_id, &relative_path)).await
+}
+#[tauri::command]
+async fn save_project_file(db: State<'_, Database>, project_id: String, relative_path: String, content: String, expected_hash: String) -> Result<brain_indexer::FileContent> {
+    worker(db.inner().clone(), move |db| brain_indexer::save_file(&db, &project_id, &relative_path, &content, &expected_hash)).await
+}
+#[tauri::command]
+fn luau_diagnostics(code: String) -> Vec<brain_luau::Diagnostic> {
+    brain_luau::diagnostics(&code)
+}
+#[tauri::command]
 async fn index_project(
     db: State<'_, Database>,
     project_id: String,
@@ -223,6 +246,11 @@ fn main() {
             archive_memory,
             delete_memory,
             index_project,
+            remove_project,
+            list_project_files,
+            read_project_file,
+            save_project_file,
+            luau_diagnostics,
             code_search,
             get_graph,
             get_stats,

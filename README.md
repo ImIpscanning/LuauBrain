@@ -142,7 +142,7 @@ luaubrain export PROJECT_UUID "C:\Backups\memorias.json"
 
 ## Documentación
 
-[Contratos](docs/CONTRACTS.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Estado](docs/STATUS.md) · [Mediciones](docs/BENCHMARKS.md) · [Notas de la 0.1.0](docs/releases/v0.1.0.md)
+[Contratos](docs/CONTRACTS.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Estado](docs/STATUS.md) · [Mediciones](docs/BENCHMARKS.md) · [Notas de la 0.1.0](docs/releases/v0.1.0.md) · [Qué falta](docs/TODO.md)
 
 ## Créditos
 

@@ -9,6 +9,7 @@ import { BlackHoleView } from '../views/BlackHoleView';
 import { Dashboard } from '../views/Dashboard';
 import { McpView, mcpLabel } from '../views/Mcp';
 import { Planned } from '../views/Planned';
+import { ScriptsView } from '../views/ScriptsView';
 import { SearchView } from '../views/SearchView';
 import { CommandPalette } from './CommandPalette';
 import { labelOf, NAV, SHORTCUTS } from './nav';
@@ -25,7 +26,7 @@ function Sheet({ id }: { id: Exclude<ViewId, 'blackhole'> }) {
     case 'search': return <SearchView />;
     case 'mcp': return <McpView />;
     case 'settings': return <SettingsView />;
-    case 'vault': return <Planned title="Code Vault" phase="la fase 4" needs={['índice de símbolos (code_search)', 'colecciones y versiones de snippets en el núcleo']} />;
+    case 'vault': return <ScriptsView />;
     case 'notes': return <Planned title="Notes" phase="la fase 3" needs={['read_project_file / save_project_file', 'editor Monaco con Markdown']} />;
     case 'snippets': return <Planned title="Snippets" phase="la fase 4" needs={['memorias de tipo snippet con versiones']} />;
     case 'sessions': return <Planned title="Sessions" phase="la fase 4" needs={['session_summary persistido por el MCP']} />;
@@ -67,7 +68,7 @@ function BrandBlock() {
   );
 }
 
-const HEADER_NAV: ViewId[] = ['dashboard', 'projects', 'memory', 'search', 'mcp', 'settings'];
+const HEADER_NAV: ViewId[] = ['dashboard', 'projects', 'vault', 'memory', 'search', 'mcp', 'settings'];
 
 export function Shell() {
   const view = useApp(s => s.view);

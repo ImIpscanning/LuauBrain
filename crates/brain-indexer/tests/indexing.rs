@@ -102,3 +102,24 @@ fn symlink_outside_root_not_indexed() {
         0
     );
 }
+
+#[test]
+fn save_file_checks_hash_and_root() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("proj");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("a.luau"), "local x = 1\n").unwrap();
+    std::fs::write(dir.path().join("outside.luau"), "secret").unwrap();
+    let db = brain_memory::Database::open(dir.path().join("db.sqlite3")).unwrap();
+    let p = db.add_project("p", &root).unwrap();
+    brain_indexer::index(&db, &p.id, &std::sync::atomic::AtomicBool::new(false)).unwrap();
+    assert_eq!(brain_indexer::project_files(&db, &p.id).unwrap(), vec!["a.luau"]);
+    let f = brain_indexer::read_file(&db, &p.id, "a.luau").unwrap();
+    assert!(brain_indexer::save_file(&db, &p.id, "a.luau", "local y = 2\n", "stale").is_err());
+    let saved = brain_indexer::save_file(&db, &p.id, "a.luau", "local y = 2\n", &f.hash).unwrap();
+    assert_eq!(saved.content, "local y = 2\n");
+    assert!(brain_indexer::read_file(&db, &p.id, "../outside.luau").is_err());
+    db.remove_project(&p.id).unwrap();
+    assert!(db.project(&p.id).is_err());
+    assert!(root.join("a.luau").exists(), "remove_project must not delete files");
+}

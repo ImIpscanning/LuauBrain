@@ -126,3 +126,43 @@ mod tests {
         assert!(a.references_are_inferred);
     }
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Diagnostic {
+    pub message: String,
+    pub start_line: usize,
+    pub start_column: usize,
+    pub end_line: usize,
+    pub end_column: usize,
+}
+
+/// Syntax diagnostics (1-based lines/columns). Type checking needs luau-lsp and is not done here.
+pub fn diagnostics(code: &str) -> Vec<Diagnostic> {
+    match full_moon::parse_fallible(code, full_moon::LuaVersion::luau()).into_result() {
+        Ok(_) => Vec::new(),
+        Err(errors) => errors
+            .iter()
+            .take(100)
+            .map(|e| {
+                let (a, b) = e.range();
+                Diagnostic {
+                    message: e.error_message().into_owned(),
+                    start_line: a.line(),
+                    start_column: a.character(),
+                    end_line: b.line(),
+                    end_column: b.character().max(a.character() + 1),
+                }
+            })
+            .collect(),
+    }
+}
+
+#[cfg(test)]
+mod diagnostics_tests {
+    #[test]
+    fn reports_syntax_errors() {
+        assert!(super::diagnostics("local x: number = 1\nreturn x").is_empty());
+        let d = super::diagnostics("local function f(\nend end");
+        assert!(!d.is_empty() && d[0].start_line >= 1);
+    }
+}
