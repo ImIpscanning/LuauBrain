@@ -843,8 +843,14 @@ export function createBlackHole(container, graph, options = {}) {
       if (lastTick === null) lastTick = now;
       const step = Math.max(0, Math.min(0.1, (now - lastTick) / 1000));
       glowTime += step;
-      // The camera is framed on a region while one is open, so only the free view spins; plasma, sky and drift keep moving.
-      if (!drag && !cameraMove && !region) spin += step * .06;
+      // Always spinning. Inside a region (an open memory) the camera follows the region's centre as it turns,
+      // keeping any pan offset, so the framing holds while everything keeps moving.
+      if (!drag && !cameraMove) {
+        const anchor = region && regions[region] ? regions[region].center : null;
+        const before = anchor && spinPos(anchor);
+        spin += step * .06;
+        if (anchor) { const after = spinPos(anchor); view.center = view.center.map((v, axis) => v + after[axis] - before[axis]); }
+      }
       lastTick = now;
       // One frame rebuilds moving page positions, hit targets, connection
       // endpoints, sky, and plasma with the same time value.
