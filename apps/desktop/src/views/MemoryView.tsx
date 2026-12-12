@@ -1,0 +1,179 @@
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { Archive, ArchiveRestore, Brain, CalendarClock, List, Orbit, Pencil, Save, Trash2, X } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { normalizeError } from '../api/backend';
+import type { Memory } from '../api/contracts';
+import { Badge, EmptyState, ErrorState, Segmented, Skeleton } from '../components/ui';
+import { Split } from '../components/Split';
+import { colorOf } from '../graph/palette';
+import { relativeTime, useQuery } from '../lib/useQuery';
+import { useApp } from '../state/app';
+
+const KINDS = ['decision', 'architecture', 'snippet', 'bug', 'solution', 'preference', 'session', 'todo', 'note'];
+const KIND_LABELS: Record<string, string> = {
+  decision: 'Decisiones', architecture: 'Arquitectura', snippet: 'Snippets', bug: 'Bugs', solution: 'Soluciones',
+  preference: 'Preferencias', session: 'Sesiones', todo: 'Pendientes', note: 'Notas',
+};
+
+function MemoryDetail({ memory, onChanged }: { memory: Memory; onChanged(): void }) {
+  const backend = useApp(s => s.backend);
+  const go = useApp(s => s.go);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState({ title: memory.title, body: memory.body, tags: memory.tags.join(', ') });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true); setError(null);
+    try { await fn(); onChanged(); setEditing(false); } catch (e) { setError(normalizeError(e)); } finally { setBusy(false); }
+  };
+  const save = () => backend && run(() => backend.saveMemory({
+    id: memory.id, projectId: memory.project_id, kind: memory.kind, title: draft.title.trim(), body: draft.body,
+    tags: draft.tags.split(',').map(t => t.trim()).filter(Boolean), sourceRefs: memory.source_refs, expectedRevision: memory.revision,
+  }));
+  const archived = memory.state === 'archived';
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+      <div className="toolbar">
+        <span className="kind-dot" style={{ color: colorOf(memory.kind, memory.state) }} />
+        <Badge>{memory.kind}</Badge>
+        {archived && <Badge>Archivada</Badge>}
+        <span className="muted" style={{ fontSize: 11.5 }}>rev {memory.revision}</span>
+        <div className="spacer" />
+        <button className="btn btn-sm btn-ghost" onClick={() => go('blackhole', memory.id)}><Orbit />Ver en universo</button>
+        {editing ? <>
+          <button className="btn btn-sm btn-ghost" onClick={() => setEditing(false)}><X />Cancelar</button>
+          <button className="btn btn-sm btn-primary" disabled={busy || !draft.title.trim()} onClick={() => void save()}><Save />Guardar</button>
+        </> : <>
+          <button className="btn btn-sm btn-ghost" onClick={() => setEditing(true)}><Pencil />Editar</button>
+          <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => backend && void run(() => backend.saveMemory({
+            id: memory.id, projectId: memory.project_id, kind: memory.kind, title: memory.title, body: memory.body, tags: memory.tags,
+            sourceRefs: memory.source_refs, expectedRevision: memory.revision, state: archived ? 'active' : 'archived',
+          }))}>
+            {archived ? <ArchiveRestore /> : <Archive />}{archived ? 'Restaurar' : 'Archivar'}
+          </button>
+          <button className="btn btn-sm btn-ghost icon-btn" aria-label="Eliminar" title="Eliminar" onClick={() => setConfirmDelete(true)}><Trash2 /></button>
+        </>}
+      </div>
+      <div style={{ padding: '18px 22px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {error != null && <ErrorState error={error} what="la memoria" />}
+        {confirmDelete && (
+          <div className="card" role="alert" style={{ padding: 14, borderColor: 'rgba(248,113,113,.3)' }}>
+            <strong>¿Eliminar definitivamente esta memoria?</strong>
+            <p className="muted" style={{ margin: '4px 0 10px' }}>Claude Code dejará de recuperarla. Esta acción no se puede deshacer; considera archivarla.</p>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn btn-sm btn-ghost" onClick={() => setConfirmDelete(false)}>Cancelar</button>
+              <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => backend && void run(() => backend.deleteMemory(memory.project_id, memory.id, true))}><Trash2 />Eliminar</button>
+            </div>
+          </div>
+        )}
+        {editing ? <>
+          <div className="field"><label htmlFor="m-title">Título</label><input id="m-title" className="input" value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} /></div>
+          <div className="field"><label htmlFor="m-body">Contenido</label><textarea id="m-body" className="textarea mono" rows={14} value={draft.body} onChange={e => setDraft({ ...draft, body: e.target.value })} /></div>
+          <div className="field"><label htmlFor="m-tags">Etiquetas</label><input id="m-tags" className="input" value={draft.tags} onChange={e => setDraft({ ...draft, tags: e.target.value })} /><span className="hint">Separadas por comas.</span></div>
+        </> : <>
+          <h2 className="selectable" style={{ margin: 0, fontSize: 18, letterSpacing: '-.015em' }}>{memory.title}</h2>
+          <div className="memory-body">{memory.body}</div>
+          {memory.tags.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{memory.tags.map(t => <Badge key={t} tone="violet">#{t}</Badge>)}</div>}
+        </>}
+        <div>
+          <p className="section-title">Procedencia</p>
+          {memory.source_refs.length ? (
+            <div className="card list">{memory.source_refs.map(r => <div key={r} className="row mono selectable">{r}</div>)}</div>
+          ) : <p className="muted" style={{ margin: 0 }}>Sin referencias de origen.</p>}
+        </div>
+        <dl className="kv">
+          <dt>Creada</dt><dd>{new Date(memory.created_at).toLocaleString()}</dd>
+          <dt>Actualizada</dt><dd>{new Date(memory.updated_at).toLocaleString()}</dd>
+          <dt>Proyecto</dt><dd className="mono">{memory.project_id}</dd>
+          <dt>ID</dt><dd className="mono">{memory.id}</dd>
+        </dl>
+      </div>
+    </div>
+  );
+}
+
+export function MemoryView() {
+  const projectId = useApp(s => s.projectId);
+  const focusId = useApp(s => s.focusId);
+  const [kind, setKind] = useState<string | null>(null);
+  const [state, setState] = useState<'active' | 'archived'>('active');
+  const [mode, setMode] = useState<'list' | 'timeline'>('list');
+  const [selectedId, setSelectedId] = useState<string | null>(focusId);
+  const q = useQuery(b => b.listMemories({ projectId, kind, state, limit: 200 }), [projectId, kind, state]);
+  const focused = useQuery(b => (focusId ? b.getMemory(projectId ?? '', focusId) : Promise.resolve(null)), [focusId]);
+
+  const items = useMemo(() => {
+    const list = q.data?.items ?? [];
+    return mode === 'timeline' ? [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at)) : list;
+  }, [q.data, mode]);
+  const rows = useMemo(() => {
+    if (mode !== 'timeline') return items.map(m => ({ type: 'item' as const, m }));
+    const out: ({ type: 'day'; day: string } | { type: 'item'; m: Memory })[] = [];
+    let last = '';
+    for (const m of items) {
+      const day = new Date(m.updated_at).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+      if (day !== last) { out.push({ type: 'day', day }); last = day; }
+      out.push({ type: 'item', m });
+    }
+    return out;
+  }, [items, mode]);
+
+  const selected = items.find(m => m.id === selectedId) ?? (focused.data && focused.data.id === selectedId ? focused.data : null);
+  const scroller = useRef<HTMLDivElement>(null);
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual is the list virtualiser of record here.
+  const virtual = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: i => (rows[i]?.type === 'day' ? 34 : 58), overscan: 8 });
+
+  const left = (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, borderRight: '1px solid var(--line)' }}>
+      <div className="toolbar" style={{ flexWrap: 'wrap' }}>
+        <Segmented label="Estado" value={state} onChange={setState} options={[{ value: 'active', label: 'Activas' }, { value: 'archived', label: 'Archivadas' }]} />
+        <div className="spacer" />
+        <Segmented label="Modo" value={mode} onChange={setMode} options={[{ value: 'list', label: 'Lista' }, { value: 'timeline', label: 'Timeline' }]} />
+      </div>
+      <div style={{ display: 'flex', gap: 4, padding: '8px 12px', flexWrap: 'wrap', borderBottom: '1px solid var(--line)' }}>
+        <button className="filter-btn" aria-pressed={kind === null} onClick={() => setKind(null)}>Todas</button>
+        {KINDS.map(k => (
+          <button key={k} className="filter-btn" aria-pressed={kind === k} onClick={() => setKind(k)}>
+            <span className="kind-dot" style={{ color: colorOf(k), width: 6, height: 6 }} />{KIND_LABELS[k]}
+          </button>
+        ))}
+      </div>
+      {q.status === 'loading' && !q.data ? <Skeleton rows={6} />
+        : q.status === 'error' && !q.data ? <ErrorState error={q.error} onRetry={q.reload} what="las memorias" />
+          : !rows.length ? <EmptyState icon={<Brain />} title="Sin memorias">Las memorias que guarde Claude Code vía MCP aparecerán aquí.</EmptyState>
+            : (
+              <div className="vlist" ref={scroller} role="listbox" aria-label="Memorias">
+                <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>
+                  {virtual.getVirtualItems().map(v => {
+                    const r = rows[v.index]!;
+                    return (
+                      <div key={v.key} style={{ position: 'absolute', top: 0, left: 0, right: 0, transform: `translateY(${v.start}px)`, height: v.size }}>
+                        {r.type === 'day' ? (
+                          <div className="section-title" style={{ padding: '14px 14px 4px', display: 'flex', gap: 6, alignItems: 'center' }}><CalendarClock size={12} />{r.day}</div>
+                        ) : (
+                          <div className="row interactive" role="option" aria-selected={r.m.id === selectedId} onClick={() => setSelectedId(r.m.id)} style={{ height: '100%' }}>
+                            <span className="kind-dot" style={{ color: colorOf(r.m.kind, r.m.state) }} />
+                            <div className="grow"><span className="title">{r.m.title}</span><span className="sub">{r.m.kind}{r.m.tags.length ? ` · ${r.m.tags.slice(0, 3).map(t => `#${t}`).join(' ')}` : ''}</span></div>
+                            <span className="muted" style={{ fontSize: 11 }}>{relativeTime(r.m.updated_at)}</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+    </div>
+  );
+
+  return (
+    <Split id="memory" initial={400} min={300} max={620}
+      left={left}
+      right={selected ? <MemoryDetail key={`${selected.id}:${selected.revision}:${selected.state}`} memory={selected} onChanged={q.reload} />
+        : <EmptyState icon={<List />} title="Selecciona una memoria">Revisa su contenido, procedencia e historial de revisiones.</EmptyState>}
+    />
+  );
+}
