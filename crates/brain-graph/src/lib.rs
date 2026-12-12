@@ -26,6 +26,7 @@ pub struct Graph {
 }
 /// GUI overview only; MCP graph queries retain a mandatory project and focus.
 pub fn overview(db: &Database, project: Option<String>, max: u32) -> Result<Graph> {
+    let project_scope = project.clone();
     let page = db.list_view(MemoryViewRequest {
         project_id: project,
         kind: None,
@@ -67,6 +68,9 @@ pub fn overview(db: &Database, project: Option<String>, max: u32) -> Result<Grap
             }
         }
     }
+    let mut nodes = nodes;
+    let code_truncated = add_code_nodes(&c, project_scope.as_deref(), max, &mut nodes, &mut edges)?;
+    let truncated = truncated || code_truncated;
     Ok(Graph {
         nodes,
         edges,
@@ -157,4 +161,61 @@ pub fn query(db: &Database, project: &str, focus: &str, depth: u32, max: u32) ->
         edges,
         truncated,
     })
+}
+
+/// Indexed Luau files become `code` nodes and their functions `function` nodes (edge kind `defines`);
+/// resolved requires link file to file. Ids are prefixed so they never collide with memory UUIDs.
+fn add_code_nodes(
+    c: &rusqlite::Connection,
+    project: Option<&str>,
+    max: u32,
+    nodes: &mut Vec<Node>,
+    edges: &mut Vec<Edge>,
+) -> Result<bool> {
+    let mut s = c
+        .prepare("SELECT project_id,path,analysis FROM code_files WHERE ?1 IS NULL OR project_id=?1 ORDER BY project_id,path")
+        .map_err(internal)?;
+    let rows: Vec<(String, String, String)> = s
+        .query_map(params![project], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .map_err(internal)?
+        .collect::<std::result::Result<_, _>>()
+        .map_err(internal)?;
+    let file_id = |p: &str, path: &str| format!("file:{p}:{path}");
+    let files: HashSet<String> = rows.iter().map(|(p, path, _)| file_id(p, path)).collect();
+    let cap = max as usize;
+    let mut truncated = false;
+    let edge = |source: String, target: String, kind: &str, provenance: &str| Edge {
+        source, target, kind: kind.into(), provenance: provenance.into(), confidence: 1.0,
+    };
+    for (project_id, path, analysis) in &rows {
+        if nodes.len() >= cap {
+            truncated = true;
+            break;
+        }
+        let fid = file_id(project_id, path);
+        let label = path.rsplit(['/', '\\']).next().unwrap_or(path).to_string();
+        nodes.push(Node { id: fid.clone(), project_id: project_id.clone(), kind: MemoryKind::Code, label });
+        let a: serde_json::Value = serde_json::from_str(analysis).unwrap_or_default();
+        for sym in a["symbols"].as_array().into_iter().flatten() {
+            if !matches!(sym["kind"].as_str(), Some("function" | "local_function")) {
+                continue;
+            }
+            let Some(name) = sym["name"].as_str() else { continue };
+            if nodes.len() >= cap {
+                truncated = true;
+                break;
+            }
+            let sid = format!("{fid}#{name}:{}", sym["start_line"]);
+            nodes.push(Node { id: sid.clone(), project_id: project_id.clone(), kind: MemoryKind::Function, label: name.to_string() });
+            edges.push(edge(fid.clone(), sid, "defines", "parsed"));
+        }
+        for req in a["requires"].as_array().into_iter().flatten() {
+            if let Some(target) = req["resolved_path"].as_str().map(|t| file_id(project_id, t)) {
+                if files.contains(&target) {
+                    edges.push(edge(fid.clone(), target, "requires", req["provenance"].as_str().unwrap_or("parsed")));
+                }
+            }
+        }
+    }
+    Ok(truncated)
 }

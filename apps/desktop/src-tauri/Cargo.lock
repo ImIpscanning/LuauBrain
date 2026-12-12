@@ -187,6 +187,7 @@ dependencies = [
  "brain-memory",
  "rusqlite",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

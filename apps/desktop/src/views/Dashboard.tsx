@@ -17,7 +17,7 @@ export function IndexBadge({ project }: { project: Project }) {
   }
   if (project.index_state === 'ready') return <Badge tone="ok" dot>Indexado</Badge>;
   if (project.index_state === 'error') return <Badge tone="danger" dot>Error</Badge>;
-  return <Badge dot>{project.index_state === 'pending' ? 'Pendiente' : project.index_state}</Badge>;
+  return <Badge dot>{project.index_state === 'pending' ? 'Pendiente' : 'Sin estado'}</Badge>;
 }
 
 // Prototype countUpNumber: ease-out cubic over 900 ms, skipped with reduced motion.

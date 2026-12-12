@@ -27,7 +27,7 @@ export const FAMILIES = Object.keys(FAMILY_COLORS) as NodeFamily[];
 export function familyOf(kind: string, state?: string): NodeFamily {
   if (state === 'archived') return 'archived';
   switch (kind) {
-    case 'script': return 'script';
+    case 'script': case 'code': return 'script';
     case 'module': case 'function': case 'symbol': case 'type': case 'method': return 'code';
     case 'solution': return 'solution';
     case 'error': case 'bug': return 'error';
