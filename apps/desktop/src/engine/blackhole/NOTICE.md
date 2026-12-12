@@ -1,0 +1,20 @@
+# Black Hole renderer — origin and changes
+
+Source: `second-brain-black-hole` 0.1.3 by williamwasen (https://github.com/williamwasen/second-brain-black-hole),
+MIT License, full text in [`LICENSE`](./LICENSE). The pristine copy is in
+`vendor/second-brain-black-hole-0.1.3/` and in the first commit of this folder, so every change is reviewable with
+`git log -p -- apps/desktop/src/engine/blackhole`.
+
+Kept as-is: gravitational lensing (`lensing.js`), procedural accretion disk with curved null rays (`accretion.js`),
+WebGL star sky and meteors (`sky.js`), page/idea orbits, light beads on links, comets, region hubs, camera
+fly-to, pointer/zoom handling, reduced-motion handling and resource disposal (`blackhole.js`), grouping helpers
+(`graph.js`) and scoped styles (`blackhole.css`). The Obsidian plugin and the standalone importer are not used.
+
+LuauBrain changes:
+- `blackhole.js`: optional `node.color` (`#rrggbb`) tints each star and its glow (cached sprite per colour); the
+  hovered/selected star stays white.
+- `blackhole.js`: `options.quality` (`high` original, `medium` without the WebGL sky and with the lens surface at
+  1x DPR, `low` like medium with the lens at 0.7x DPR and fewer light beads) and `options.maxFps` (frame cap).
+- `lensing.js`: reads `scene.lensDprCap` instead of the fixed 1.5 DPR cap.
+- `blackhole.js`: region hub counts say "nodos" (Spanish UI) instead of "pages".
+- Attribution headers added to each file.

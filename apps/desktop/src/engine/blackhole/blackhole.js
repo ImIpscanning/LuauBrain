@@ -1,5 +1,6 @@
 // The black-hole map as a reusable module: createBlackHole(container, graph, options).
-// Used by the standalone page (src/app.js) and the Obsidian plugin (obsidian/).
+// Originally from second-brain-black-hole 0.1.3, Copyright (c) 2026 williamwasen, MIT License (see ./LICENSE).
+// LuauBrain adaptations (see ./NOTICE.md): per-node colours, quality tiers, FPS cap.
 // graph = {nodes, edges, regions}; see README "Data format".
 import { createSkyRenderer, releaseSpaceSkyCanvas } from './sky.js';
 import { createLensRenderer, lensRadius, randomSource } from './lensing.js';
@@ -27,7 +28,11 @@ export function supportsWebGL2(doc) {
  */
 export function createBlackHole(container, graph, options = {}) {
   const {onSelect, onRegionChange, onCoreClick, onFps, onMotionChange, readingPanel = true,
-    label = 'Interactive 3D map of your notes. Drag to rotate, scroll to zoom.'} = options;
+    label = 'Interactive 3D map of your notes. Drag to rotate, scroll to zoom.',
+    // LuauBrain: 'high' = original; 'medium' = no WebGL sky, lens at 1x; 'low' = no sky, lens at .7x, fewer beads.
+    quality = 'high', maxFps = 0} = options;
+  const frameBudget = maxFps > 0 ? 1000 / maxFps : 0;
+  let lastFrameAt = 0;
   const doc = container.ownerDocument, win = doc.defaultView;
   const events = new AbortController();
   const on = (target, type, fn, opts = {}) => target.addEventListener(type, fn, {...opts, signal: events.signal});
@@ -76,10 +81,18 @@ export function createBlackHole(container, graph, options = {}) {
   let frameId = 0, pendingId = 0;
   const reducedMotion = win.matchMedia('(prefers-reduced-motion: reduce)');
   let glowEnabled = !reducedMotion.matches;
-  const scene = {get view() { return view; }, get time() { return glowTime; }, get region() { return region; }};
+  const lensDprCap = quality === 'low' ? .7 : quality === 'medium' ? 1 : 1.5;
+  const scene = {get view() { return view; }, get time() { return glowTime; }, get region() { return region; }, lensDprCap};
 
   const whiteGlow = glowSprite('#ffffff');
   const whiteOrb = orbSprite('#ffffff');
+  // LuauBrain: one cached glow sprite per node colour (#rrggbb).
+  const glowCache = new Map([['#ffffff', whiteGlow]]);
+  const glowFor = color => {
+    const key = /^#[0-9a-f]{6}$/i.test(color ?? '') ? color.toLowerCase() : '#ffffff';
+    if (!glowCache.has(key)) glowCache.set(key, glowSprite(key));
+    return glowCache.get(key);
+  };
 
   // ---- graph-derived state (rebuilt by update) ----
   let nodes, edges, regions, neighbors, pageOrbits, clusters, ideas, ideaOffsets, beadLinks, beadCount, hubs = [];
@@ -146,7 +159,7 @@ export function createBlackHole(container, graph, options = {}) {
       ...ideas.map((idea, n) => ({spoke: true, page: idea.page, idea: n})),
       ...edges.map(([a, b]) => ({spoke: false, a, b})),
     ];
-    beadCount = Math.min(320, beadLinks.length);
+    beadCount = Math.min(quality === 'low' ? 60 : quality === 'medium' ? 160 : 320, beadLinks.length);
     buildHubs();
     // The lens only depends on the groups, so it is rebuilt (in the same WebGL context) only when they change.
     const key = JSON.stringify(clusters.map(c => [c.name, c.center, c.spread]));
@@ -156,7 +169,7 @@ export function createBlackHole(container, graph, options = {}) {
   // ---- WebGL renderers ----
   let skyRenderer = null;
   try {
-    skyRenderer = createSkyRenderer(skyCanvas, scene);
+    skyRenderer = quality === 'high' ? createSkyRenderer(skyCanvas, scene) : null;
   } catch (error) {
     console.error('Sky renderer unavailable', error);
   }
@@ -217,6 +230,8 @@ export function createBlackHole(container, graph, options = {}) {
 
   // ---- group labels ----
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  // LuauBrain: hub counts in the UI language.
+  const nodeCount = n => `${n} ${n === 1 ? 'nodo' : 'nodos'}`;
   function buildHubs() {
     hubs = clusters.map(cluster => {
       const button = make('button', 'sbbh-hub', {type: 'button'});
@@ -225,7 +240,7 @@ export function createBlackHole(container, graph, options = {}) {
       const name = make('span', 'sbbh-hub-name', {textContent: cluster.name});
       const amount = ideas.filter(idea => nodes[idea.page].region === cluster.name).length;
       const count = make('span', 'sbbh-hub-count',
-        {textContent: amount ? plural(amount, 'idea') : plural(nodes.filter(n => n.region === cluster.name).length, 'page')});
+        {textContent: amount ? plural(amount, 'idea') : nodeCount(nodes.filter(n => n.region === cluster.name).length)});
       button.append(dot, name, count);
       // plain listener: it goes away with the button when the labels are rebuilt
       button.addEventListener('click', () => {
@@ -457,13 +472,16 @@ export function createBlackHole(container, graph, options = {}) {
         const o = reveal * focusOf(p.i);
         const coreSize = (active ? 2.5 : 1.55) * Math.sqrt(p.perspective) * sizeBoost;
         const reach = coreSize * (active ? 7 : 5.5);
+        const tint = nodes[p.i].color;
         ctx.globalAlpha = o * .5;
-        ctx.drawImage(whiteGlow, p.x - reach, p.y - reach, reach * 2, reach * 2);
+        ctx.drawImage(glowFor(tint), p.x - reach, p.y - reach, reach * 2, reach * 2);
         ctx.globalAlpha = o;
+        ctx.fillStyle = active ? '#ffffff' : (tint || '#ffffff');
         ctx.beginPath();
         ctx.arc(p.x, p.y, coreSize, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.fillStyle = '#ffffff';
       const lit = hoveredIdea === null ? null : projectedIdeas.find(q => q.n === hoveredIdea);
       if (lit) {
         ctx.globalAlpha = reveal;
@@ -777,6 +795,8 @@ export function createBlackHole(container, graph, options = {}) {
   }
   function animate(now) {
     if (destroyed) return;
+    if (frameBudget && now - lastFrameAt < frameBudget - 1) { frameId = win.requestAnimationFrame(animate); return; }
+    lastFrameAt = now;
     countFrame(now);
     if (cameraMove) {
       const {start, origin, destination} = cameraMove;

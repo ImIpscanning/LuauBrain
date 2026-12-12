@@ -1,3 +1,4 @@
+/* From second-brain-black-hole 0.1.3, Copyright (c) 2026 williamwasen, MIT License (see ./LICENSE). */
 /* The black-hole map's own styles. Everything is scoped under .sbbh (set by createBlackHole on its container). */
 .sbbh { --sbbh-text: #ededed; --sbbh-border: rgba(255, 255, 255, .09); --sbbh-accent-soft: rgba(255, 255, 255, .08); --sbbh-ring: rgba(255, 255, 255, .22); }
 /* the map's accessible label: read by screen readers, never shown */

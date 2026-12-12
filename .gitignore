@@ -12,3 +12,4 @@ dist/
 *.log
 /vendor/extracted/
 .claude/settings.local.json
+*.tsbuildinfo

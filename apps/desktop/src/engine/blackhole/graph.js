@@ -1,3 +1,4 @@
+// From second-brain-black-hole 0.1.3, Copyright (c) 2026 williamwasen, MIT License (see ./LICENSE).
 // Graph rules shared by the Markdown importer (scripts/import-markdown.mjs) and the Obsidian plugin,
 // so both cap, group and place notes the same way.
 // A note here is {title, folder, tags: string[], modified}; edges are [a, b] index pairs.

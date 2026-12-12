@@ -1,3 +1,4 @@
+// From second-brain-black-hole 0.1.3, Copyright (c) 2026 williamwasen, MIT License (see ./LICENSE).
 // One deterministic celestial sphere, shared by unobstructed sky and bent rays.
 // Generated locally: no tiled or mirrored photograph.
 let spaceSkyTextureCanvas;

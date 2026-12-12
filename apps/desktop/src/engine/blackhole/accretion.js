@@ -1,3 +1,4 @@
+// From second-brain-black-hole 0.1.3, Copyright (c) 2026 williamwasen, MIT License (see ./LICENSE).
 // Procedural world-space accretion with curved null-ray orbits.
 // Internal distances use Schwarzschild radii; 2.598 Rs is the apparent shadow.
 // The central-force orbit integrator is a finite-step Schwarzschild-inspired

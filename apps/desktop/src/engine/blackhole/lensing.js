@@ -1,3 +1,4 @@
+// From second-brain-black-hole 0.1.3, Copyright (c) 2026 williamwasen, MIT License (see ./LICENSE).
 // World-space thin-lens approximation. The map camera is 3.4 units from
 // its target. Capture is evaluated independently by intersecting camera rays
 // with each spherical shadow.
@@ -268,7 +269,7 @@ export function createLensRenderer(clusters, scene, surface) {
   const render = (camera, visibility, selectedRegion) => {
     if (gl.isContextLost()) return null;
     const {width, height, cy, sy, cp, sp} = camera;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(1450000 / Math.max(1, width * height)));
+    const dpr = Math.min(window.devicePixelRatio || 1, scene.lensDprCap ?? 1.5, Math.sqrt(1450000 / Math.max(1, width * height)));
     const w = Math.max(1, Math.round(width * dpr));
     const h = Math.max(1, Math.round(height * dpr));
     if (surface.width !== w || surface.height !== h) {
