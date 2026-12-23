@@ -39,11 +39,15 @@ pub fn data_path() -> Result<PathBuf> {
         }
         return Ok(path.join("brain.sqlite3"));
     }
-    let legacy = directories::ProjectDirs::from("", "", "LuauBrain").map(|p| p.data_local_dir().to_path_buf());
+    let legacy = directories::ProjectDirs::from("", "", "LuauBrain")
+        .map(|p| p.data_local_dir().to_path_buf());
     // Windows: Documents, because Microsoft Store apps (Claude Desktop) virtualize AppData for the MCP
     // processes they start, which would give the GUI and the MCP server two different databases.
     let shared = cfg!(windows)
-        .then(|| directories::UserDirs::new().and_then(|u| u.document_dir().map(|d| d.join("LuauBrain").join("data"))))
+        .then(|| {
+            directories::UserDirs::new()
+                .and_then(|u| u.document_dir().map(|d| d.join("LuauBrain").join("data")))
+        })
         .flatten();
     let dir = match (shared, legacy) {
         (Some(shared), legacy) => {
@@ -80,10 +84,16 @@ mod data_dir_tests {
         std::fs::create_dir_all(&old).unwrap();
         std::fs::write(old.join("brain.sqlite3"), "v1").unwrap();
         super::migrate_data_dir(&old, &new);
-        assert_eq!(std::fs::read_to_string(new.join("brain.sqlite3")).unwrap(), "v1");
+        assert_eq!(
+            std::fs::read_to_string(new.join("brain.sqlite3")).unwrap(),
+            "v1"
+        );
         std::fs::write(old.join("brain.sqlite3"), "v2").unwrap();
         super::migrate_data_dir(&old, &new);
-        assert_eq!(std::fs::read_to_string(new.join("brain.sqlite3")).unwrap(), "v1");
+        assert_eq!(
+            std::fs::read_to_string(new.join("brain.sqlite3")).unwrap(),
+            "v1"
+        );
         let _ = std::fs::remove_dir_all(t);
     }
 }

@@ -35,3 +35,4 @@ LuauBrain changes:
 - LuauBrain: `options.intro` plays one opening camera flight (blackhole.js).
 - LuauBrain: shorter camera flights; `node.pin` labels a node while its region is open (blackhole.js); the map starts before the nebula is ready (sky.js).
 - LuauBrain: a click picks the highlighted star even if it drifted; larger hit area (blackhole.js).
+- LuauBrain: zooming out of a group flies back to the black hole (blackhole.js).

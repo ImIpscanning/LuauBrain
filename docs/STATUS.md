@@ -76,3 +76,10 @@ Por petición explícita del propietario: `code_file_edit` (`edit_file`, reempla
 - La vista previa se cierra al seleccionar; el clic usa la estrella resaltada. Vuelos de cámara de 0,75 s.
 - La nebulosa se sube cuando llega del worker; el mapa arranca sin esperarla.
 - Comprobado con clics reales por CDP en el exe release. Sin cambios en Rust.
+
+## Claude 2026-12-23 — volver al núcleo y selector (v0.2.17)
+
+- `BlackHoleView.leave()` es la única salida: cámara al núcleo y `focusId` a null (si no, el grafo se queda en el vecindario del nodo). La usan Esc, clic vacío, X, miga y botones; el motor sale solo al alejar con la rueda.
+- `ProjectPicker` sustituye al `<select>` de la cabecera.
+- CI: el código Rust no pasaba `cargo fmt` ni clippy; corregido sin cambios de comportamiento.
+- Comprobado: 23 pruebas UI, 22 Rust, clippy, `mcp-smoke.mjs` (26 herramientas) y las salidas con clics reales en el exe release.

@@ -13,6 +13,7 @@ import { Planned } from '../views/Planned';
 import { ScriptsView } from '../views/ScriptsView';
 import { SearchView } from '../views/SearchView';
 import { CommandPalette } from './CommandPalette';
+import { ProjectPicker } from './ProjectPicker';
 import { labelOf, NAV, SHORTCUTS } from './nav';
 
 const ProjectsView = lazy(() => import('../views/Projects').then(m => ({ default: m.ProjectsView })));
@@ -33,18 +34,6 @@ function Sheet({ id }: { id: Exclude<ViewId, 'blackhole'> }) {
     case 'sessions': return <Planned title="Sessions" phase="la fase 4" needs={['session_summary persistido por el MCP']} />;
     case 'tasks': return <Planned title="Tasks" phase="la fase 4" needs={['memorias de tipo todo con estado']} />;
   }
-}
-
-function ProjectSwitcher() {
-  const projectId = useApp(s => s.projectId);
-  const setProject = useApp(s => s.setProject);
-  const q = useQuery(b => b.listProjects(), []);
-  return (
-    <select className="select" aria-label="Proyecto activo" value={projectId ?? ''} onChange={e => setProject(e.target.value || null)} disabled={!q.data?.length}>
-      <option value="">Todos los proyectos</option>
-      {q.data?.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-    </select>
-  );
 }
 
 function BrandBlock() {
@@ -166,7 +155,7 @@ export function Shell() {
           })}
         </nav>
         <div className="spacer" />
-        <ProjectSwitcher />
+        <ProjectPicker />
         <button className="pill" onClick={() => setPalette(true)} aria-label="Abrir paleta de comandos" title="Ctrl+K"><Command /></button>
         <button className="pill" aria-expanded={!sheetOpen && inspectorOpen} onClick={() => { if (sheetOpen) go('blackhole'); useApp.getState().setInspector(sheetOpen || !inspectorOpen); }}>Nodos</button>
       </header>

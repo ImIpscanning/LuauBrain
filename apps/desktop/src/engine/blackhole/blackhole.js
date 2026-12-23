@@ -755,7 +755,14 @@ export function createBlackHole(container, graph, options = {}) {
   }
   function zoom(factor) {
     if (cameraMove) return;
-    view.zoom = Math.max(0.55, Math.min(3.25, view.zoom * factor));
+    const next = Math.max(0.55, Math.min(3.25, view.zoom * factor));
+    // LuauBrain: zooming well out of a group returns to the black hole instead of leaving the camera stuck there.
+    if (region && factor < 1 && next < .6 * Math.min(3.25, .9 / regions[region].extent)) {
+      clearSelection();
+      focusRegion(null, 'hub');
+      return;
+    }
+    view.zoom = next;
     draw();
   }
 

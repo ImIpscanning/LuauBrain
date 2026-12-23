@@ -79,7 +79,7 @@ button, select, input, textarea, a { font: inherit; color: inherit; }
 .pill:hover { background: rgba(255, 255, 255, .07); border-color: var(--border-strong); color: #fff; }
 .pill[aria-pressed="true"], .pill[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--ring); color: #fff; }
 .pill svg { width: 14px; height: 14px; }
-@media (max-width: 1440px) { .nav .pill { padding: 0 12px; gap: 6px; } .header .select { width: 180px; } }
+@media (max-width: 1440px) { .nav .pill { padding: 0 12px; gap: 6px; } .picker .pill { width: 180px; } }
 @media (max-width: 1280px) { .nav .pill span { display: none; } .nav .pill { padding: 0 11px; } }
 
 /* ---------- bottom map controls (prototype .toolbar) ---------- */
@@ -143,7 +143,6 @@ aside.side.reading { width: min(420px, calc(100% - 40px)); }
 .textarea { height: auto; padding: 10px 14px; resize: vertical; line-height: 1.55; }
 .search-field::placeholder, .input::placeholder, .textarea::placeholder { color: var(--muted); }
 .search-field:focus, .input:focus, .select:focus, .textarea:focus { border-color: rgba(255, 255, 255, .42); box-shadow: 0 0 0 3px var(--ring); }
-.header .select { width: 210px; height: 36px; border-radius: 999px; background-color: var(--surface); backdrop-filter: blur(18px); font-size: 13px; color: var(--text-2); }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label { font-size: 12px; color: var(--muted); }
 .field .hint { font-size: 11.5px; color: var(--muted); }
@@ -449,4 +448,17 @@ aside.side { animation: slide-left .4s var(--ease) both; }
 .crumb svg { width: 14px; height: 14px; }
 :root[data-motion="reduce"] .crumb { animation: none; }
 /* In reading mode the stage slides left: fade its right edge into the background instead of a hard cut. */
-.stage.reading::after { content: ''; position: absolute; inset: 0 0 0 auto; width: 260px; pointer-events: none; background: linear-gradient(90deg, transparent, var(--bg)); }
+.stage.reading::after { content: ''; position: absolute; inset: 0 -3px 0 auto; width: 263px; pointer-events: none; background: linear-gradient(90deg, transparent, var(--bg) 250px); }
+.picker { position: relative; }
+.picker > .pill { width: 210px; justify-content: flex-start; }
+.picker-name { flex: 1; min-width: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.picker-arrow { transition: transform .25s var(--ease); }
+.pill[aria-expanded="true"] .picker-arrow { transform: rotate(180deg); }
+.picker-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; display: grid; gap: 2px; min-width: 100%; width: max-content; max-width: 340px; max-height: 60vh; overflow: auto; padding: 6px; border: 1px solid var(--border-strong); border-radius: 18px; background: rgba(18, 18, 22, .97); box-shadow: 0 24px 60px rgba(0, 0, 0, .6); transform-origin: top right; animation: menu-in .18s var(--ease) both; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+.picker-menu button { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; color: var(--text-2); font-size: 13px; cursor: pointer; }
+.picker-menu button:hover, .picker-menu button:focus-visible { background: var(--card-hover); color: #fff; outline: none; }
+.picker-menu button[aria-selected="true"] { background: rgba(124, 92, 255, .2); color: #fff; font-weight: 600; }
+.picker-menu svg { width: 14px; height: 14px; color: #a78bfa; }
+:root[data-motion="reduce"] .picker-menu { animation: none; }
+:root[data-motion="reduce"] .picker-arrow { transition: none; }

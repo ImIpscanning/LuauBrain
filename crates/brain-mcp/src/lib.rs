@@ -321,11 +321,17 @@ impl BrainServer {
     )]
     async fn project_add(&self, Parameters(r): Parameters<ProjectAddRequest>) -> CallToolResult {
         if self.project_scope.is_some() {
-            return response::<()>(Err(error("forbidden", "This MCP server is limited to one project")));
+            return response::<()>(Err(error(
+                "forbidden",
+                "This MCP server is limited to one project",
+            )));
         }
         let root = r.root.as_ref().map(std::path::PathBuf::from);
         if root.as_ref().is_some_and(|p| !p.is_absolute()) {
-            return response::<()>(Err(error("invalid_path", "root must be an absolute folder path")));
+            return response::<()>(Err(error(
+                "invalid_path",
+                "root must be an absolute folder path",
+            )));
         }
         let db = self.db.clone();
         response(
@@ -344,7 +350,10 @@ impl BrainServer {
     #[tool(
         description = "Create a new .luau/.lua/.md file in a project (for example to upload a script the user gave you) and index it. Never overwrites an existing file and never runs code. Only call when the user asks to save that script."
     )]
-    async fn code_file_create(&self, Parameters(r): Parameters<FileCreateRequest>) -> CallToolResult {
+    async fn code_file_create(
+        &self,
+        Parameters(r): Parameters<FileCreateRequest>,
+    ) -> CallToolResult {
         let p = r.project_id.clone();
         self.run(&p, move |db| {
             let f = brain_indexer::create_file(&db, &r.project_id, &r.relative_path, &r.content)?;
@@ -355,7 +364,10 @@ impl BrainServer {
     #[tool(
         description = "Copy local .luau/.lua/.md files or whole folders into a project byte for byte and index them, in ONE call. Prefer this over code_file_create whenever the files already exist on disk: you only send paths, never their text. Never overwrites, never runs code. Only call when the user asks to add those files."
     )]
-    async fn code_file_import(&self, Parameters(r): Parameters<FileImportRequest>) -> CallToolResult {
+    async fn code_file_import(
+        &self,
+        Parameters(r): Parameters<FileImportRequest>,
+    ) -> CallToolResult {
         if r.paths.is_empty() || r.paths.len() > 1000 {
             return response::<()>(Err(error("invalid_input", "Give between 1 and 1000 paths")));
         }
@@ -370,7 +382,10 @@ impl BrainServer {
     #[tool(
         description = "Write a whole .luau/.lua/.md file, replacing it if it exists (creates it otherwise). For small changes to an existing file prefer code_file_edit, which sends only the changed parts. Reindexes, never runs code. Only call when the user asks."
     )]
-    async fn code_file_write(&self, Parameters(r): Parameters<FileCreateRequest>) -> CallToolResult {
+    async fn code_file_write(
+        &self,
+        Parameters(r): Parameters<FileCreateRequest>,
+    ) -> CallToolResult {
         let p = r.project_id.clone();
         self.run(&p, move |db| {
             let f = brain_indexer::write_file(&db, &r.project_id, &r.relative_path, &r.content)?;
@@ -381,9 +396,15 @@ impl BrainServer {
     #[tool(
         description = "Delete a file from a project: it is moved to the project's .papelera folder (recoverable by the user) and removed from the index. Only call following an explicit user request, confirm=true."
     )]
-    async fn code_file_delete(&self, Parameters(r): Parameters<FileDeleteRequest>) -> CallToolResult {
+    async fn code_file_delete(
+        &self,
+        Parameters(r): Parameters<FileDeleteRequest>,
+    ) -> CallToolResult {
         if !r.confirm {
-            return response::<()>(Err(error("confirmation_required", "Set confirm=true only after the user asked to delete this file")));
+            return response::<()>(Err(error(
+                "confirmation_required",
+                "Set confirm=true only after the user asked to delete this file",
+            )));
         }
         let p = r.project_id.clone();
         self.run(&p, move |db| {
@@ -410,9 +431,15 @@ impl BrainServer {
     #[tool(
         description = "Remove a project from LuauBrain with its memories, history and index. Files on disk are never deleted. Only call following an explicit user request, confirm=true."
     )]
-    async fn project_remove(&self, Parameters(r): Parameters<ProjectRemoveRequest>) -> CallToolResult {
+    async fn project_remove(
+        &self,
+        Parameters(r): Parameters<ProjectRemoveRequest>,
+    ) -> CallToolResult {
         if !r.confirm {
-            return response::<()>(Err(error("confirmation_required", "Set confirm=true only after the user explicitly asked to remove this project")));
+            return response::<()>(Err(error(
+                "confirmation_required",
+                "Set confirm=true only after the user explicitly asked to remove this project",
+            )));
         }
         let p = r.project_id.clone();
         self.run(&p, move |db| {

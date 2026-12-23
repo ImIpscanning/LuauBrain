@@ -27,10 +27,20 @@ pub struct Node {
     #[serde(skip_serializing_if = "is_zero")]
     pub duplicates: u32,
 }
-fn is_zero(n: &u32) -> bool { *n == 0 }
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
 impl Node {
     fn new(id: String, project_id: String, kind: MemoryKind, label: String) -> Self {
-        Node { id, project_id, kind, label, created_at: None, errors: 0, duplicates: 0 }
+        Node {
+            id,
+            project_id,
+            kind,
+            label,
+            created_at: None,
+            errors: 0,
+            duplicates: 0,
+        }
     }
 }
 #[derive(Debug, Serialize)]
@@ -55,11 +65,19 @@ pub fn overview(db: &Database, project: Option<String>, max: u32) -> Result<Grap
         })?;
         for m in page.items {
             if nodes.len() < max as usize {
-                nodes.push(Node { created_at: Some(m.created_at), ..Node::new(m.id, m.project_id, m.kind, m.title) });
+                nodes.push(Node {
+                    created_at: Some(m.created_at),
+                    ..Node::new(m.id, m.project_id, m.kind, m.title)
+                });
             }
         }
-        if nodes.len() >= max as usize { break page.next_cursor.is_some(); }
-        match page.next_cursor { Some(c) => cursor = Some(c), None => break false }
+        if nodes.len() >= max as usize {
+            break page.next_cursor.is_some();
+        }
+        match page.next_cursor {
+            Some(c) => cursor = Some(c),
+            None => break false,
+        }
     };
     let ids: HashSet<_> = nodes.iter().map(|n| n.id.as_str()).collect();
     let c = db.connect()?;
@@ -70,7 +88,13 @@ pub fn overview(db: &Database, project: Option<String>, max: u32) -> Result<Grap
         .map_err(internal)?;
     let rows = s
         .query_map(params![project_scope], |r| {
-            Ok(Edge { source: r.get(0)?, target: r.get(1)?, kind: r.get(2)?, provenance: r.get(3)?, confidence: r.get(4)? })
+            Ok(Edge {
+                source: r.get(0)?,
+                target: r.get(1)?,
+                kind: r.get(2)?,
+                provenance: r.get(3)?,
+                confidence: r.get(4)?,
+            })
         })
         .map_err(internal)?;
     for edge in rows {
@@ -124,7 +148,10 @@ pub fn query(db: &Database, project: &str, focus: &str, depth: u32, max: u32) ->
             break;
         }
         let m = db.get(project, &id)?;
-        nodes.push(Node { created_at: Some(m.created_at), ..Node::new(m.id, m.project_id, m.kind, m.title) });
+        nodes.push(Node {
+            created_at: Some(m.created_at),
+            ..Node::new(m.id, m.project_id, m.kind, m.title)
+        });
         if d >= depth {
             continue;
         }
@@ -185,12 +212,22 @@ fn add_code_nodes(
         .prepare("SELECT f.project_id,f.path,f.analysis,f.body,p.root FROM code_files f JOIN projects p ON p.id=f.project_id WHERE ?1 IS NULL OR f.project_id=?1 ORDER BY f.project_id,f.path")
         .map_err(internal)?;
     let full: Vec<(String, String, String, String, String)> = s
-        .query_map(params![project], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+        .query_map(params![project], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })
         .map_err(internal)?
         .collect::<std::result::Result<_, _>>()
         .map_err(internal)?;
-    let rows: Vec<(String, String, String)> = full.iter().map(|(p, path, a, _, _)| (p.clone(), path.clone(), a.clone())).collect();
-    let bodies: HashMap<(&str, &str), (&str, &str)> = full.iter().map(|(p, path, _, body, root)| ((p.as_str(), path.as_str()), (body.as_str(), root.as_str()))).collect();
+    let rows: Vec<(String, String, String)> = full
+        .iter()
+        .map(|(p, path, a, _, _)| (p.clone(), path.clone(), a.clone()))
+        .collect();
+    let bodies: HashMap<(&str, &str), (&str, &str)> = full
+        .iter()
+        .map(|(p, path, _, body, root)| {
+            ((p.as_str(), path.as_str()), (body.as_str(), root.as_str()))
+        })
+        .collect();
     // Duplicate functions: same body after trimming each line, at least 3 lines and 60 characters.
     let mut by_body: HashMap<u64, Vec<String>> = HashMap::new();
     let first_node = nodes.len();
@@ -199,7 +236,11 @@ fn add_code_nodes(
     let cap = max as usize;
     let mut truncated = false;
     let edge = |source: String, target: String, kind: &str, provenance: &str| Edge {
-        source, target, kind: kind.into(), provenance: provenance.into(), confidence: 1.0,
+        source,
+        target,
+        kind: kind.into(),
+        provenance: provenance.into(),
+        confidence: 1.0,
     };
     for (i, (project_id, path, analysis)) in rows.iter().enumerate() {
         // Every script keeps its own star: functions only use what is left after the remaining files.
@@ -212,24 +253,43 @@ fn add_code_nodes(
         let label = path.rsplit(['/', '\\']).next().unwrap_or(path).to_string();
         let a: serde_json::Value = serde_json::from_str(analysis).unwrap_or_default();
         let (body, root) = bodies[&(project_id.as_str(), path.as_str())];
-        let modified = std::fs::metadata(std::path::Path::new(root).join(path)).and_then(|m| m.modified()).ok()
-            .and_then(|t| time::OffsetDateTime::from(t).format(&time::format_description::well_known::Rfc3339).ok());
+        let modified = std::fs::metadata(std::path::Path::new(root).join(path))
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| {
+                time::OffsetDateTime::from(t)
+                    .format(&time::format_description::well_known::Rfc3339)
+                    .ok()
+            });
         let errors = a["syntax_errors"].as_u64().unwrap_or(0) as u32;
-        nodes.push(Node { created_at: modified.clone(), errors, ..Node::new(fid.clone(), project_id.clone(), MemoryKind::Code, label) });
+        nodes.push(Node {
+            created_at: modified.clone(),
+            errors,
+            ..Node::new(fid.clone(), project_id.clone(), MemoryKind::Code, label)
+        });
         let lines: Vec<&str> = body.lines().collect();
         for sym in a["symbols"].as_array().into_iter().flatten() {
             if !matches!(sym["kind"].as_str(), Some("function" | "local_function")) {
                 continue;
             }
-            let Some(name) = sym["name"].as_str() else { continue };
+            let Some(name) = sym["name"].as_str() else {
+                continue;
+            };
             if nodes.len() + reserve >= cap {
                 truncated = true;
                 break;
             }
             let sid = format!("{fid}#{name}:{}", sym["start_line"]);
-            let (from, to) = (sym["start_line"].as_u64().unwrap_or(1) as usize, sym["end_line"].as_u64().unwrap_or(0) as usize);
+            let (from, to) = (
+                sym["start_line"].as_u64().unwrap_or(1) as usize,
+                sym["end_line"].as_u64().unwrap_or(0) as usize,
+            );
             if to >= from + 2 && to <= lines.len() {
-                let norm: String = lines[from - 1..to].iter().map(|l| l.trim()).collect::<Vec<_>>().join("\n");
+                let norm: String = lines[from - 1..to]
+                    .iter()
+                    .map(|l| l.trim())
+                    .collect::<Vec<_>>()
+                    .join("\n");
                 if norm.len() >= 60 {
                     use std::hash::{Hash, Hasher};
                     let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -237,32 +297,59 @@ fn add_code_nodes(
                     by_body.entry(h.finish()).or_default().push(sid.clone());
                 }
             }
-            nodes.push(Node { created_at: modified.clone(), ..Node::new(sid.clone(), project_id.clone(), MemoryKind::Function, name.to_string()) });
+            nodes.push(Node {
+                created_at: modified.clone(),
+                ..Node::new(
+                    sid.clone(),
+                    project_id.clone(),
+                    MemoryKind::Function,
+                    name.to_string(),
+                )
+            });
             edges.push(edge(fid.clone(), sid, "defines", "parsed"));
         }
         for req in a["requires"].as_array().into_iter().flatten() {
-            let resolved = req["resolved_path"].as_str().map(|t| (file_id(project_id, t), "parsed", 1.0));
+            let resolved = req["resolved_path"]
+                .as_str()
+                .map(|t| (file_id(project_id, t), "parsed", 1.0));
             // Roblox requires name instances, not paths: match the last name to a unique file of the project.
             let inferred = || {
                 let name = require_target_name(req["expression"].as_str()?)?;
-                let mut hits = rows.iter().filter(|(p, path, _)| p == project_id && module_name(path) == name);
+                let mut hits = rows
+                    .iter()
+                    .filter(|(p, path, _)| p == project_id && module_name(path) == name);
                 let (_, path, _) = hits.next()?;
-                hits.next().is_none().then(|| (file_id(project_id, path), "inferred", 0.7))
+                hits.next()
+                    .is_none()
+                    .then(|| (file_id(project_id, path), "inferred", 0.7))
             };
-            if let Some((target, provenance, confidence)) = resolved.or_else(inferred) {
-                if files.contains(&target) && target != fid {
-                    edges.push(Edge { confidence, ..edge(fid.clone(), target, "requires", provenance) });
-                }
+            if let Some((target, provenance, confidence)) = resolved.or_else(inferred)
+                && files.contains(&target)
+                && target != fid
+            {
+                edges.push(Edge {
+                    confidence,
+                    ..edge(fid.clone(), target, "requires", provenance)
+                });
             }
         }
     }
     for group in by_body.values().filter(|g| g.len() > 1) {
         let count = group.len() as u32 - 1;
-        for n in nodes[first_node..].iter_mut().filter(|n| group.contains(&n.id)) {
+        for n in nodes[first_node..]
+            .iter_mut()
+            .filter(|n| group.contains(&n.id))
+        {
             n.duplicates = count;
         }
         for pair in group.windows(2) {
-            edges.push(Edge { source: pair[0].clone(), target: pair[1].clone(), kind: "duplicate".into(), provenance: "parsed".into(), confidence: 1.0 });
+            edges.push(Edge {
+                source: pair[0].clone(),
+                target: pair[1].clone(),
+                kind: "duplicate".into(),
+                provenance: "parsed".into(),
+                confidence: 1.0,
+            });
         }
     }
     Ok(truncated)
@@ -271,7 +358,10 @@ fn add_code_nodes(
 /// Module name of a file: its stem, or the folder name for `init` files (Rojo convention).
 fn module_name(path: &str) -> String {
     let parts: Vec<&str> = path.split('/').collect();
-    let stem = parts.last().map(|f| f.split('.').next().unwrap_or(f)).unwrap_or("");
+    let stem = parts
+        .last()
+        .map(|f| f.split('.').next().unwrap_or(f))
+        .unwrap_or("");
     if stem.eq_ignore_ascii_case("init") && parts.len() > 1 {
         parts[parts.len() - 2].to_string()
     } else {
@@ -281,11 +371,19 @@ fn module_name(path: &str) -> String {
 
 /// Last instance/module name in a require expression: `script.Parent.Utils`, `x:WaitForChild("Utils")`, `"./Utils"`.
 fn require_target_name(expression: &str) -> Option<String> {
-    const SKIP: [&str; 8] = ["WaitForChild", "FindFirstChild", "GetService", "Parent", "script", "game", "luau", "lua"];
+    const SKIP: [&str; 8] = [
+        "WaitForChild",
+        "FindFirstChild",
+        "GetService",
+        "Parent",
+        "script",
+        "game",
+        "luau",
+        "lua",
+    ];
     expression
         .split(|c: char| !(c.is_alphanumeric() || c == '_'))
-        .filter(|t| !t.is_empty() && !SKIP.contains(t))
-        .last()
+        .rfind(|t| !t.is_empty() && !SKIP.contains(t))
         .map(str::to_string)
 }
 
@@ -295,9 +393,19 @@ mod tests {
 
     #[test]
     fn require_names() {
-        assert_eq!(require_target_name("script.Parent.Utils").as_deref(), Some("Utils"));
-        assert_eq!(require_target_name(r#"game:GetService("ReplicatedStorage"):WaitForChild("Net")"#).as_deref(), Some("Net"));
-        assert_eq!(require_target_name(r#""./shared/Maid.luau""#).as_deref(), Some("Maid"));
+        assert_eq!(
+            require_target_name("script.Parent.Utils").as_deref(),
+            Some("Utils")
+        );
+        assert_eq!(
+            require_target_name(r#"game:GetService("ReplicatedStorage"):WaitForChild("Net")"#)
+                .as_deref(),
+            Some("Net")
+        );
+        assert_eq!(
+            require_target_name(r#""./shared/Maid.luau""#).as_deref(),
+            Some("Maid")
+        );
         assert_eq!(require_target_name("script.Parent"), None);
         assert_eq!(module_name("src/Shared/Maid.luau"), "Maid");
         assert_eq!(module_name("src/Net/init.lua"), "Net");

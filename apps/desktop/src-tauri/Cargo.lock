@@ -169,7 +169,7 @@ dependencies = [
 
 [[package]]
 name = "brain-core"
-version = "0.2.16"
+version = "0.2.17"
 dependencies = [
  "directories",
  "schemars 1.2.3",
@@ -181,7 +181,7 @@ dependencies = [
 
 [[package]]
 name = "brain-graph"
-version = "0.2.16"
+version = "0.2.17"
 dependencies = [
  "brain-core",
  "brain-memory",
@@ -193,7 +193,7 @@ dependencies = [
 
 [[package]]
 name = "brain-indexer"
-version = "0.2.16"
+version = "0.2.17"
 dependencies = [
  "brain-core",
  "brain-luau",
@@ -208,7 +208,7 @@ dependencies = [
 
 [[package]]
 name = "brain-luau"
-version = "0.2.16"
+version = "0.2.17"
 dependencies = [
  "brain-core",
  "full_moon",
@@ -217,7 +217,7 @@ dependencies = [
 
 [[package]]
 name = "brain-mcp"
-version = "0.2.16"
+version = "0.2.17"
 dependencies = [
  "brain-core",
  "brain-graph",
@@ -233,7 +233,7 @@ dependencies = [
 
 [[package]]
 name = "brain-memory"
-version = "0.2.16"
+version = "0.2.17"
 dependencies = [
  "brain-core",
  "rusqlite",
@@ -244,7 +244,7 @@ dependencies = [
 
 [[package]]
 name = "brain-search"
-version = "0.2.16"
+version = "0.2.17"
 dependencies = [
  "brain-core",
  "brain-memory",
@@ -2145,7 +2145,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "luaubrain-desktop"
-version = "0.2.16"
+version = "0.2.17"
 dependencies = [
  "brain-core",
  "brain-graph",

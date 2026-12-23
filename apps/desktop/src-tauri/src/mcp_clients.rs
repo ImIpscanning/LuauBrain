@@ -4,24 +4,40 @@ use brain_core::{Result, error};
 use serde_json::{Map, Value, json};
 use std::path::PathBuf;
 
-const CLIENTS: [(&str, &str); 2] = [("claude_desktop", "Claude Desktop"), ("claude_code", "Claude Code")];
+const CLIENTS: [(&str, &str); 2] = [
+    ("claude_desktop", "Claude Desktop"),
+    ("claude_code", "Claude Code"),
+];
 
 fn config_path(client: &str) -> Result<PathBuf> {
-    let env = |k: &str| std::env::var_os(k).map(PathBuf::from).ok_or_else(|| error("invalid_path", format!("{k} is not set")));
+    let env = |k: &str| {
+        std::env::var_os(k)
+            .map(PathBuf::from)
+            .ok_or_else(|| error("invalid_path", format!("{k} is not set")))
+    };
     match client {
         // Newer (Store/MSIX) Claude Desktop reads %LOCALAPPDATA%\Claude-Data\claude_<id>\; older builds read %APPDATA%\Claude.
         "claude_desktop" => {
-            let store = env("LOCALAPPDATA").ok().and_then(|d| std::fs::read_dir(d.join("Claude-Data")).ok()).and_then(|it| {
-                it.flatten()
-                    .map(|e| e.path())
-                    .find(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("claude_")) && p.join("claude_desktop_config.json").is_file())
-            });
+            let store = env("LOCALAPPDATA")
+                .ok()
+                .and_then(|d| std::fs::read_dir(d.join("Claude-Data")).ok())
+                .and_then(|it| {
+                    it.flatten().map(|e| e.path()).find(|p| {
+                        p.file_name()
+                            .is_some_and(|n| n.to_string_lossy().starts_with("claude_"))
+                            && p.join("claude_desktop_config.json").is_file()
+                    })
+                });
             Ok(match store {
                 Some(dir) => dir.join("claude_desktop_config.json"),
-                None => env("APPDATA")?.join("Claude").join("claude_desktop_config.json"),
+                None => env("APPDATA")?
+                    .join("Claude")
+                    .join("claude_desktop_config.json"),
             })
         }
-        "claude_code" => Ok(env("USERPROFILE").or_else(|_| env("HOME"))?.join(".claude.json")),
+        "claude_code" => Ok(env("USERPROFILE")
+            .or_else(|_| env("HOME"))?
+            .join(".claude.json")),
         _ => Err(error("invalid_input", "Unknown MCP client")),
     }
 }
@@ -31,7 +47,10 @@ fn read(path: &PathBuf) -> Result<Map<String, Value>> {
         Ok(text) if text.trim().is_empty() => Ok(Map::new()),
         Ok(text) => match serde_json::from_str(&text) {
             Ok(Value::Object(map)) => Ok(map),
-            _ => Err(error("config_invalid", format!("{} is not a JSON object; not modified", path.display()))),
+            _ => Err(error(
+                "config_invalid",
+                format!("{} is not a JSON object; not modified", path.display()),
+            )),
         },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Map::new()),
         Err(e) => Err(error("io_error", e.to_string())),
@@ -48,14 +67,23 @@ fn write(path: &PathBuf, map: Map<String, Value>) -> Result<()> {
         std::fs::copy(path, &backup).map_err(io)?;
     }
     let tmp = path.with_extension("json.luaubrain.tmp");
-    let text = serde_json::to_string_pretty(&Value::Object(map)).map_err(|e| error("internal_error", e.to_string()))?;
+    let text = serde_json::to_string_pretty(&Value::Object(map))
+        .map_err(|e| error("internal_error", e.to_string()))?;
     std::fs::write(&tmp, text).map_err(io)?;
     std::fs::rename(&tmp, path).map_err(io)
 }
 
 fn valid_name(name: &str) -> Result<()> {
-    let ok = !name.is_empty() && name.len() <= 64 && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-    if ok { Ok(()) } else { Err(error("invalid_input", "Name: 1-64 letters, digits, - or _")) }
+    let ok = !name.is_empty()
+        && name.len() <= 64
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    if ok {
+        Ok(())
+    } else {
+        Err(error("invalid_input", "Name: 1-64 letters, digits, - or _"))
+    }
 }
 
 fn edit(client: &str, f: impl FnOnce(&mut Map<String, Value>)) -> Result<()> {
@@ -63,7 +91,10 @@ fn edit(client: &str, f: impl FnOnce(&mut Map<String, Value>)) -> Result<()> {
     let mut map = read(&path)?;
     let servers = map.entry("mcpServers").or_insert_with(|| json!({}));
     let Value::Object(servers) = servers else {
-        return Err(error("config_invalid", "mcpServers is not an object; not modified"));
+        return Err(error(
+            "config_invalid",
+            "mcpServers is not an object; not modified",
+        ));
     };
     f(servers);
     write(&path, map)
@@ -86,7 +117,10 @@ pub fn luaubrain_registered() -> Option<bool> {
     let mut seen = None;
     for (id, _) in CLIENTS {
         if let Ok(map) = config_path(id).and_then(|p| read(&p)) {
-            let has = map.get("mcpServers").and_then(|s| s.get("luaubrain")).is_some();
+            let has = map
+                .get("mcpServers")
+                .and_then(|s| s.get("luaubrain"))
+                .is_some();
             seen = Some(seen.unwrap_or(false) || has);
         }
     }
@@ -111,7 +145,12 @@ pub async fn list_mcp_clients() -> Result<Vec<Value>> {
 #[tauri::command]
 pub async fn set_mcp_server(client: String, name: String, server: Value) -> Result<()> {
     valid_name(&name)?;
-    let has = |k: &str| server.get(k).and_then(Value::as_str).is_some_and(|v| !v.trim().is_empty());
+    let has = |k: &str| {
+        server
+            .get(k)
+            .and_then(Value::as_str)
+            .is_some_and(|v| !v.trim().is_empty())
+    };
     if !server.is_object() || !(has("command") || has("url")) {
         return Err(error("invalid_input", "Server needs a command or a url"));
     }
@@ -152,9 +191,16 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("lb-mcp-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("cfg.json");
-        std::fs::write(&path, r#"{"theme":"dark","mcpServers":{"a":{"command":"x"}}}"#).unwrap();
+        std::fs::write(
+            &path,
+            r#"{"theme":"dark","mcpServers":{"a":{"command":"x"}}}"#,
+        )
+        .unwrap();
         let mut map = read(&path).unwrap();
-        map["mcpServers"].as_object_mut().unwrap().insert("b".into(), json!({"command": "y"}));
+        map["mcpServers"]
+            .as_object_mut()
+            .unwrap()
+            .insert("b".into(), json!({"command": "y"}));
         write(&path, map).unwrap();
         let back = read(&path).unwrap();
         assert_eq!(back["theme"], "dark");

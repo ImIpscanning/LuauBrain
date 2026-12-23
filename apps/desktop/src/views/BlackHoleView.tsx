@@ -82,6 +82,10 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
   // The map keeps moving under sheets; the engine caps that state at 30 fps to keep the blur cheap.
   const motion = !prefersReducedMotion(settings.motion) && !paused;
 
+  // Opening a section or switching project always goes back to the black hole. Declared before the selection effect,
+  // so a node requested in the same render still wins.
+  useEffect(() => { if (overlayOpen) engine.current?.reset(); }, [overlayOpen]);
+  useEffect(() => { engine.current?.reset(); }, [projectId]);
   useEffect(() => { engine.current?.select(selected); }, [selected]);
   useEffect(() => { engine.current?.setOverlayOpen(overlayOpen); }, [overlayOpen, adapted]);
   useEffect(() => {
@@ -98,7 +102,25 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
     return () => { document.removeEventListener('fullscreenchange', onChange); document.removeEventListener('keydown', onKey); };
   }, [setPanel]);
 
+  /** Every way out ends here: camera back on the black hole with the whole universe loaded. */
+  const leave = () => {
+    engine.current?.reset();
+    setHover(null); setSelectedId(null); setRegion(null);
+    // A node opened from Home or search loads only its neighbourhood; dropping the focus reloads everything.
+    const app = useApp.getState();
+    if (app.view === 'blackhole' && app.focusId) go('blackhole');
+  };
+  useEffect(() => {
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !overlayOpen && !useApp.getState().paletteOpen && !e.defaultPrevented
+        && !(e.target as HTMLElement).matches?.('input, textarea, select')) leave();
+    };
+    document.addEventListener('keydown', onEscape);
+    return () => document.removeEventListener('keydown', onEscape);
+  });
+
   const pick = (i: number | null) => {
+    if (i === null && region !== null) { leave(); return; } // clicking empty space leaves the group
     setHover(null); // the preview would stay on top of the panel this opens
     setSelectedId(i === null ? null : adapted?.source[i]?.id ?? null);
     if (i !== null) setPanel(true);
@@ -121,7 +143,6 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
   const inside = region === null || !adapted || !use3D ? [] : adapted.source
     .map((n, i) => ({ n, i })).filter(({ i }) => adapted.map.nodes[i]!.region === region)
     .sort((a, b) => FAMILIES.indexOf(familyOf(a.n.kind)) - FAMILIES.indexOf(familyOf(b.n.kind)) || a.n.label.localeCompare(b.n.label));
-  const leave = () => { engine.current?.reset(); setSelectedId(null); };
   const reading = !!node || inside.length > 0;
   const hasNodes = !!adapted && adapted.source.length > 0;
 
@@ -169,10 +190,10 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
       {hover && !overlayOpen && hover.node.id !== node?.id && <HoverPreview target={hover} />}
       <section className={`stage${reading && panelOpen && !overlayOpen ? ' reading' : ''}`} aria-label="Universo de conocimiento">{map}</section>
 
-      {inside.length > 0 && !overlayOpen && (
+      {reading && !overlayOpen && (
         <div className="crumb">
           <button onClick={leave}><ArrowLeft />Universo</button>
-          <button className="here" onClick={() => { setSelectedId(null); setPanel(true); }}>{region}</button>
+          <button className="here" onClick={() => { setSelectedId(null); setPanel(true); }}>{region ?? node?.label}</button>
         </div>
       )}
 
@@ -202,7 +223,7 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
         <aside className={`side${reading ? ' reading' : ''}`} aria-label="Nodos">
           <div className="panel-top">
             <span className="title">Nodos</span>
-            <button className="close" aria-label="Cerrar nodos" onClick={() => setPanel(false)}><X /></button>
+            <button className="close" aria-label="Cerrar nodos" title="Cerrar (Esc)" onClick={() => { setPanel(false); if (reading) leave(); }}><X /></button>
           </div>
           <input
             ref={search}
@@ -245,7 +266,8 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
                   void navigator.clipboard.writeText(`Usa LuauBrain para explicarme ${what} «${node.label}» del proyecto «${projectName(node.project_id)}»: qué hace, de qué depende, qué otros scripts lo usan y qué errores o mejoras ves. No ejecutes nada.`)
                     .then(() => { setCopied(true); setTimeout(() => setCopied(false), 2200); });
                 }}><Copy />{copied ? 'Copiado: pégalo en Claude' : 'Explicar con Claude'}</button>
-                <button className="link-btn" onClick={() => setSelectedId(null)}>Cerrar</button>
+                {region !== null && <button className="link-btn" onClick={() => setSelectedId(null)}><Layers />Ver {region}</button>}
+                <button className="link-btn" onClick={leave}><ArrowLeft />Volver al universo</button>
               </div>
               {(node.errors ?? 0) > 0 && <p className="node-flag error">{node.errors} {node.errors === 1 ? 'error' : 'errores'} de sintaxis en este script.</p>}
               {(node.duplicates ?? 0) > 0 && <p className="node-flag dup">Esta función está repetida en {node.duplicates} {node.duplicates === 1 ? 'otro sitio' : 'otros sitios'} (mira sus conexiones «duplicate»).</p>}

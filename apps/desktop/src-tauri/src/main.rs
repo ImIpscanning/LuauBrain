@@ -115,42 +115,92 @@ async fn delete_memory(
     Ok(())
 }
 #[tauri::command]
-async fn remove_project(app: tauri::AppHandle, db: State<'_, Database>, project_id: String) -> Result<()> {
+async fn remove_project(
+    app: tauri::AppHandle,
+    db: State<'_, Database>,
+    project_id: String,
+) -> Result<()> {
     let id = project_id.clone();
     worker(db.inner().clone(), move |db| db.remove_project(&id)).await?;
-    let _ = tauri::Emitter::emit(&app, "project_changed", serde_json::json!({"project_id": project_id}));
+    let _ = tauri::Emitter::emit(
+        &app,
+        "project_changed",
+        serde_json::json!({"project_id": project_id}),
+    );
     Ok(())
 }
 #[tauri::command]
-async fn create_managed_project(app: tauri::AppHandle, db: State<'_, Database>, name: String) -> Result<Project> {
+async fn create_managed_project(
+    app: tauri::AppHandle,
+    db: State<'_, Database>,
+    name: String,
+) -> Result<Project> {
     let p = worker(db.inner().clone(), move |db| {
         let p = brain_indexer::create_managed_project(&db, &name)?;
         brain_indexer::index(&db, &p.id, &std::sync::atomic::AtomicBool::new(false))?;
         Ok(p)
     })
     .await?;
-    let _ = tauri::Emitter::emit(&app, "project_changed", serde_json::json!({"project_id": p.id}));
+    let _ = tauri::Emitter::emit(
+        &app,
+        "project_changed",
+        serde_json::json!({"project_id": p.id}),
+    );
     Ok(p)
 }
 #[tauri::command]
-async fn delete_project_file(db: State<'_, Database>, project_id: String, relative_path: String) -> Result<String> {
-    worker(db.inner().clone(), move |db| brain_indexer::trash_file(&db, &project_id, &relative_path)).await
+async fn delete_project_file(
+    db: State<'_, Database>,
+    project_id: String,
+    relative_path: String,
+) -> Result<String> {
+    worker(db.inner().clone(), move |db| {
+        brain_indexer::trash_file(&db, &project_id, &relative_path)
+    })
+    .await
 }
 #[tauri::command]
-async fn create_project_file(db: State<'_, Database>, project_id: String, relative_path: String, content: String) -> Result<brain_indexer::FileContent> {
-    worker(db.inner().clone(), move |db| brain_indexer::create_file(&db, &project_id, &relative_path, &content)).await
+async fn create_project_file(
+    db: State<'_, Database>,
+    project_id: String,
+    relative_path: String,
+    content: String,
+) -> Result<brain_indexer::FileContent> {
+    worker(db.inner().clone(), move |db| {
+        brain_indexer::create_file(&db, &project_id, &relative_path, &content)
+    })
+    .await
 }
 #[tauri::command]
 async fn list_project_files(db: State<'_, Database>, project_id: String) -> Result<Vec<String>> {
-    worker(db.inner().clone(), move |db| brain_indexer::project_files(&db, &project_id)).await
+    worker(db.inner().clone(), move |db| {
+        brain_indexer::project_files(&db, &project_id)
+    })
+    .await
 }
 #[tauri::command]
-async fn read_project_file(db: State<'_, Database>, project_id: String, relative_path: String) -> Result<brain_indexer::FileContent> {
-    worker(db.inner().clone(), move |db| brain_indexer::read_file(&db, &project_id, &relative_path)).await
+async fn read_project_file(
+    db: State<'_, Database>,
+    project_id: String,
+    relative_path: String,
+) -> Result<brain_indexer::FileContent> {
+    worker(db.inner().clone(), move |db| {
+        brain_indexer::read_file(&db, &project_id, &relative_path)
+    })
+    .await
 }
 #[tauri::command]
-async fn save_project_file(db: State<'_, Database>, project_id: String, relative_path: String, content: String, expected_hash: String) -> Result<brain_indexer::FileContent> {
-    worker(db.inner().clone(), move |db| brain_indexer::save_file(&db, &project_id, &relative_path, &content, &expected_hash)).await
+async fn save_project_file(
+    db: State<'_, Database>,
+    project_id: String,
+    relative_path: String,
+    content: String,
+    expected_hash: String,
+) -> Result<brain_indexer::FileContent> {
+    worker(db.inner().clone(), move |db| {
+        brain_indexer::save_file(&db, &project_id, &relative_path, &content, &expected_hash)
+    })
+    .await
 }
 #[tauri::command]
 fn luau_diagnostics(code: String) -> Vec<brain_luau::Diagnostic> {
@@ -208,7 +258,9 @@ async fn get_change_token(db: State<'_, Database>) -> Result<String> {
 }
 #[tauri::command]
 async fn get_mcp_status() -> Result<serde_json::Value> {
-    let exe = std::env::current_exe().ok().map(|p| p.display().to_string());
+    let exe = std::env::current_exe()
+        .ok()
+        .map(|p| p.display().to_string());
     let registered = mcp_clients::luaubrain_registered();
     Ok(
         serde_json::json!({"state": if registered == Some(true) {"registered"} else {"unknown"},"executable_path":exe,"registered":registered,"last_activity_at":null,"tools":["memory_store","memory_search","memory_get","memory_update","memory_delete","memory_list","memory_archive","memory_history","code_search","code_index","code_dependencies","project_context","project_list","session_summary","graph_query","graph_link","error_recall","snippet_search","architecture_recall"],"evidence":"MCP runs as LuauBrain.exe --mcp over STDIO; registration read from Claude Desktop/Code config; GUI cannot observe the handshake","error":null}),
@@ -243,7 +295,10 @@ fn main() {
     if args.first().is_some_and(|a| a == "--mcp") {
         let code = tokio::runtime::Runtime::new()
             .map_err(|e| e.to_string())
-            .and_then(|rt| rt.block_on(brain_mcp::run_stdio(args[1..].to_vec())).map_err(|e| e.to_string()));
+            .and_then(|rt| {
+                rt.block_on(brain_mcp::run_stdio(args[1..].to_vec()))
+                    .map_err(|e| e.to_string())
+            });
         if let Err(e) = code {
             eprintln!("LuauBrain MCP error: {e}");
             std::process::exit(1);
