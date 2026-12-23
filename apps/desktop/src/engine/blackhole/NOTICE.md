@@ -33,3 +33,5 @@ LuauBrain changes:
 - LuauBrain: fewer lens ray-march steps when zoomed in; sky at 15 Hz; 5 render-scale levels.
 - LuauBrain: the nebula is computed in a worker and uploaded at 1024x512 (`skyPixels.js`, `skyWorker.js`); shaders are pre-compiled without blocking (`warmup.js`).
 - LuauBrain: `options.intro` plays one opening camera flight (blackhole.js).
+- LuauBrain: shorter camera flights; `node.pin` labels a node while its region is open (blackhole.js); the map starts before the nebula is ready (sky.js).
+- LuauBrain: a click picks the highlighted star even if it drifted; larger hit area (blackhole.js).

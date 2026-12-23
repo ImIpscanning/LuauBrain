@@ -412,7 +412,7 @@ aside.side.reading { width: min(420px, calc(100% - 40px)); }
 
 /* ---------- motion 0.2.15: transform/opacity only, each one plays once (nothing loops over the universe) ---------- */
 .bh-reveal { position: absolute; inset: 0; opacity: 0; }
-.bh-reveal.ready { opacity: 1; transition: opacity 1.4s ease-out; }
+.bh-reveal.ready { opacity: 1; transition: opacity .7s ease-out; }
 .nav { position: relative; }
 .nav-glide { position: absolute; left: 0; top: 0; height: 36px; border-radius: 999px; pointer-events: none; background: rgba(124, 92, 255, .16); box-shadow: 0 0 0 1px rgba(167, 139, 250, .5), 0 8px 26px rgba(124, 92, 255, .28);
   transition: transform .45s cubic-bezier(.3, 1.25, .4, 1), width .3s var(--ease), opacity .25s; }
@@ -442,3 +442,11 @@ aside.side { animation: slide-left .4s var(--ease) both; }
 :root[data-motion="reduce"] :is(.bh-reveal, .nav-glide, .nav .pill svg, .map-controls svg, .close svg, .kpi, .chart-card) { transition: none; }
 :root[data-motion="reduce"] :is(.nav .pill:hover svg, .map-controls button:hover svg, .close:hover svg) { transform: none; }
 :root[data-motion="reduce"] :is(.kpi:hover, .chart-card:hover) { translate: none; }
+.crumb { position: absolute; left: 28px; top: 92px; z-index: 3; display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); animation: slide-down .3s var(--ease) both; }
+.crumb button { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); font-size: 13px; cursor: pointer; }
+.crumb button:hover { background: var(--card-hover); color: #fff; }
+.crumb .here { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; font-weight: 600; color: #fff; background: rgba(124, 92, 255, .22); }
+.crumb svg { width: 14px; height: 14px; }
+:root[data-motion="reduce"] .crumb { animation: none; }
+/* In reading mode the stage slides left: fade its right edge into the background instead of a hard cut. */
+.stage.reading::after { content: ''; position: absolute; inset: 0 0 0 auto; width: 260px; pointer-events: none; background: linear-gradient(90deg, transparent, var(--bg)); }

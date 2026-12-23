@@ -87,6 +87,7 @@ export function adaptGraph(graph: Graph, options: AdaptOptions): AdaptedGraph {
         path: n.id,
         degree: deg[i]!,
         category: n.kind,
+        pin: familyOf(n.kind) === 'script',
         // Scripts with syntax errors glow red so they stand out in the universe.
         color: n.errors ? ERROR_RED : colorOf(n.kind),
       })),

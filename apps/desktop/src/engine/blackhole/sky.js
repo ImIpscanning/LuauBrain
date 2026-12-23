@@ -3,16 +3,17 @@
 // Generated locally: no tiled or mirrored photograph.
 // LuauBrain: pixels come from a worker started by preloadSky(); computed here only if it is not available.
 // They are uploaded at their native size (the GPU interpolates) and kept (2 MB) for engine rebuilds.
+// The map does not wait for them: the sky starts dark and gets its nebula on the first draw after they arrive.
 import { SKY_HEIGHT, SKY_WIDTH, spaceSkyPixels } from './skyPixels.js';
 
 let skyPixels = null, skyLoading = null;
 export function preloadSky() {
   return skyLoading ??= new Promise(resolve => {
-    if (typeof Worker === 'undefined') { resolve(); return; }
+    if (typeof Worker === 'undefined') { skyPixels = spaceSkyPixels(); resolve(); return; }
     const worker = new Worker(new URL('./skyWorker.js', import.meta.url), {type: 'module'});
-    const done = () => { worker.terminate(); resolve(); };
-    worker.onmessage = event => { skyPixels = event.data; done(); };
-    worker.onerror = done;
+    const done = pixels => { worker.terminate(); skyPixels = pixels; resolve(); };
+    worker.onmessage = event => done(event.data);
+    worker.onerror = () => done(spaceSkyPixels());
   });
 }
 
@@ -104,18 +105,18 @@ export const SPACE_SKY_GLSL = `
 
 const spaceSkyTextures = new WeakMap();
 export function configureSpaceSky(program, gl, unit, scene) {
-  let texture = spaceSkyTextures.get(gl);
-  if (!texture) {
-    texture = gl.createTexture();
+  let sky = spaceSkyTextures.get(gl);
+  if (!sky) {
+    const texture = gl.createTexture();
+    sky = {texture, ready: false};
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    // The warm-up context draws nothing: asking for pixels there would compute them on the main thread.
-    if (!gl.warmingUp) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SKY_WIDTH, SKY_HEIGHT, 0, gl.RGBA, gl.UNSIGNED_BYTE, skyPixels ??= spaceSkyPixels());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    spaceSkyTextures.set(gl, texture);
+    spaceSkyTextures.set(gl, sky);
   }
   const sampler = gl.getUniformLocation(program, 'uSpaceSky');
   const observer = gl.getUniformLocation(program, 'uSpaceObserver');
@@ -124,7 +125,11 @@ export function configureSpaceSky(program, gl, unit, scene) {
   const heads = new Float32Array(SPACE_METEOR_COUNT * 4);
   const tails = new Float32Array(SPACE_METEOR_COUNT * 4);
   return time => {
-    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, sky.texture);
+    if (!sky.ready && skyPixels) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SKY_WIDTH, SKY_HEIGHT, 0, gl.RGBA, gl.UNSIGNED_BYTE, skyPixels);
+      sky.ready = true;
+    }
     gl.uniform1i(sampler, unit);
     const distance=3.4/Math.max(.5,scene.view.zoom), z=distance*Math.cos(scene.view.pitch);
     gl.uniform3f(observer, scene.view.center[0]+z*Math.sin(scene.view.yaw), scene.view.center[1]+distance*Math.sin(scene.view.pitch), scene.view.center[2]+z*Math.cos(scene.view.yaw));
@@ -184,7 +189,7 @@ export function createSkyRenderer(canvas, scene) {
   const render = camera => {
     if (gl.isContextLost()) return false;
     const {width, height, cy, sy, cp, sp} = camera;
-    const key = [width, height, cy, sy, cp, sp, scene.view.zoom, window.devicePixelRatio, Math.floor(scene.time * 15), scene.renderScale].join(',');
+    const key = [width, height, cy, sy, cp, sp, scene.view.zoom, window.devicePixelRatio, Math.floor(scene.time * 15), scene.renderScale, !!skyPixels].join(',');
     // LuauBrain: the sky drifts slowly; redraw it at most 30 times per second (camera changes still redraw at once).
     if (key === previous) return true;
     previous = key;
@@ -202,6 +207,6 @@ export function createSkyRenderer(canvas, scene) {
   };
   render.meteorProbe = spaceSkyMeteorProbe();
   render.gl = gl;
-  render.dispose = () => { gl.deleteProgram(program); gl.deleteTexture(spaceSkyTextures.get(gl)); spaceSkyTextures.delete(gl); };
+  render.dispose = () => { gl.deleteProgram(program); gl.deleteTexture(spaceSkyTextures.get(gl)?.texture ?? null); spaceSkyTextures.delete(gl); };
   return render;
 }

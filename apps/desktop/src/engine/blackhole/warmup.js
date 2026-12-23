@@ -3,7 +3,7 @@
 // cache was empty (first run, every update). Here the same factories run on a scratch context whose status queries are
 // deferred; once the driver finishes, the real build gets the programs from the browser's program cache.
 import { createLensRenderer } from './lensing.js';
-import { createSkyRenderer, preloadSky } from './sky.js';
+import { createSkyRenderer } from './sky.js';
 
 const scene = {view: {zoom: 1, yaw: 0, pitch: 0, center: [0, 0, 0]}, time: 0, region: null, renderScale: 1};
 
@@ -15,7 +15,6 @@ function deferredSurface(attributes) {
   gl.linkProgram = program => { programs.push(program); link(program); };
   gl.getShaderParameter = gl.getProgramParameter = () => true;
   gl.getUniformLocation = () => null;
-  gl.warmingUp = true;
   return {
     surface: {getContext: () => gl, width: 1, height: 1},
     done: () => gl.isContextLost() || programs.every(program => status(program, parallel.COMPLETION_STATUS_KHR)),
@@ -25,7 +24,6 @@ function deferredSurface(attributes) {
 
 /** Resolves when creating the engine will no longer block. `groups` is part of the lens shader. Never rejects. */
 export async function warmUp(quality, groups) {
-  const sky = preloadSky();
   const jobs = [];
   try {
     const lens = deferredSurface({alpha: true, antialias: false, depth: false});
@@ -43,5 +41,4 @@ export async function warmUp(quality, groups) {
     console.warn('Shader warm-up skipped', error);
   }
   jobs.forEach(job => job.release());
-  await sky;
 }

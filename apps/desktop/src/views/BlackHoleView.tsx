@@ -1,7 +1,7 @@
 // The always-on universe: full-screen map, bottom control pill and the "Nodos" side panel,
 // laid out exactly like the prototype (stage + .toolbar + aside#panel).
 import {
-  Box, Copy, Crosshair, ExternalLink, History, Layers, Maximize2, Minimize2, Minus, Pause, Play, Plus, RotateCcw, Sparkles, X,
+  ArrowLeft, Box, Copy, Crosshair, ExternalLink, History, Layers, Maximize2, Minimize2, Minus, Pause, Play, Plus, RotateCcw, Sparkles, X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supportsWebGL2 } from '../engine/blackhole/blackhole.js';
@@ -41,6 +41,8 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
+  /** Group the camera is inside of (a project, or a kind when one project is active). */
+  const [region, setRegion] = useState<string | null>(null);
   const [hover, setHover] = useState<HoverTarget | null>(null);
   const engine = useRef<BlackHoleHandle>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -97,6 +99,7 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
   }, [setPanel]);
 
   const pick = (i: number | null) => {
+    setHover(null); // the preview would stay on top of the panel this opens
     setSelectedId(i === null ? null : adapted?.source[i]?.id ?? null);
     if (i !== null) setPanel(true);
   };
@@ -114,6 +117,12 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
   const node = adapted && selected !== null ? adapted.source[selected] : null;
   const links = adapted && selected !== null ? neighboursOf(adapted, selected) : [];
   const projectName = (id: string) => projectsQ.data?.find(p => p.id === id)?.name ?? id;
+  // Contents of the open group, scripts first.
+  const inside = region === null || !adapted || !use3D ? [] : adapted.source
+    .map((n, i) => ({ n, i })).filter(({ i }) => adapted.map.nodes[i]!.region === region)
+    .sort((a, b) => FAMILIES.indexOf(familyOf(a.n.kind)) - FAMILIES.indexOf(familyOf(b.n.kind)) || a.n.label.localeCompare(b.n.label));
+  const leave = () => { engine.current?.reset(); setSelectedId(null); };
+  const reading = !!node || inside.length > 0;
   const hasNodes = !!adapted && adapted.source.length > 0;
 
   let map;
@@ -145,6 +154,7 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
         reducedMotion={prefersReducedMotion(settings.motion)}
         label="Mapa 3D de conocimiento. Arrastra para rotar, rueda para hacer zoom."
         onSelect={pick}
+        onRegionChange={name => { setHover(null); setRegion(name); if (name !== null) setPanel(true); }}
         onHover={(i, at) => setHover(i === null || !adapted ? null : { node: adapted.source[i]!, ...at })}
         onFps={setFps}
         onError={setEngineError}
@@ -156,14 +166,21 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
 
   return (
     <>
-      {hover && !overlayOpen && <HoverPreview target={hover} />}
-      <section className={`stage${node && panelOpen && !overlayOpen ? ' reading' : ''}`} aria-label="Universo de conocimiento">{map}</section>
+      {hover && !overlayOpen && hover.node.id !== node?.id && <HoverPreview target={hover} />}
+      <section className={`stage${reading && panelOpen && !overlayOpen ? ' reading' : ''}`} aria-label="Universo de conocimiento">{map}</section>
+
+      {inside.length > 0 && !overlayOpen && (
+        <div className="crumb">
+          <button onClick={leave}><ArrowLeft />Universo</button>
+          <button className="here" onClick={() => { setSelectedId(null); setPanel(true); }}>{region}</button>
+        </div>
+      )}
 
       {hasNodes && !overlayOpen && (
         <div className="map-controls" role="toolbar" aria-label="Controles del mapa">
           <button aria-label="Alejar" title="Alejar" disabled={!use3D} onClick={() => engine.current?.zoomBy(0.8)}><Minus /></button>
           <button aria-label="Acercar" title="Acercar" disabled={!use3D} onClick={() => engine.current?.zoomBy(1.25)}><Plus /></button>
-          <button aria-label="Restablecer vista" title="Restablecer vista" onClick={() => { engine.current?.reset(); setSelectedId(null); }}><RotateCcw /></button>
+          <button aria-label="Restablecer vista" title="Restablecer vista" onClick={leave}><RotateCcw /></button>
           <button aria-label={paused ? 'Reanudar movimiento' : 'Pausar movimiento'} title={paused ? 'Reanudar movimiento' : 'Pausar movimiento'} aria-pressed={paused} disabled={!use3D} onClick={() => setPaused(p => !p)}>{paused ? <Play /> : <Pause />}</button>
           <span className="sep" aria-hidden="true" />
           <button aria-label={use3D ? 'Vista 2D' : 'Vista 3D'} title={use3D ? 'Vista 2D' : 'Vista 3D'} disabled={!webgl2} onClick={() => settings.set('graphMode', settings.graphMode === '2d' ? 'auto' : '2d')}>{use3D ? <Layers /> : <Box />}</button>
@@ -182,7 +199,7 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
       )}
 
       {hasNodes && panelOpen && !overlayOpen && (
-        <aside className={`side${node ? ' reading' : ''}`} aria-label="Nodos">
+        <aside className={`side${reading ? ' reading' : ''}`} aria-label="Nodos">
           <div className="panel-top">
             <span className="title">Nodos</span>
             <button className="close" aria-label="Cerrar nodos" onClick={() => setPanel(false)}><X /></button>
@@ -245,6 +262,24 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
                   </li>
                 ))}
               </ul>
+            </div>
+          ) : inside.length > 0 ? (
+            <div style={{ marginTop: 18 }} key={region}>
+              <h2 className="reading-title">{region}</h2>
+              <p className="reading-meta">{inside.length} {inside.length === 1 ? 'nodo' : 'nodos'} · pulsa uno para ver su detalle</p>
+              <button className="link-btn" onClick={leave}><ArrowLeft />Volver al universo</button>
+              {FAMILIES.map(f => ({ f, items: inside.filter(({ n }) => familyOf(n.kind) === f) })).filter(g => g.items.length > 0).map(({ f, items }) => (
+                <div key={f}>
+                  <h3>{FAMILY_LABELS[f]} · {items.length}</h3>
+                  <ul className="neighbors">
+                    {items.map(({ n, i }) => (
+                      <li key={n.id}><button onClick={() => pick(i)}>
+                        <span className="kind-dot" style={{ color: FAMILY_COLORS[f], width: 6, height: 6 }} />{n.label}
+                      </button></li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
           ) : (
             <>

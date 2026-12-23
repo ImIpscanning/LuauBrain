@@ -69,3 +69,10 @@ Por petición explícita del propietario: `code_file_edit` (`edit_file`, reempla
 - Monaco solo se carga al abrir un script (JS inicial de ~4 MB a 360 KB); nebulosa en un worker; `warmup.js` precompila los shaders con `KHR_parallel_shader_compile`.
 - `index.html` no puede llevar `<style>` en línea: Tauri añade un nonce a `style-src` y Monaco pierde sus colores (prueba `index-html.test.ts`).
 - 21 pruebas UI, typecheck y eslint pasan. No ejecutado en esta versión: pruebas Rust (sin cambios en Rust) ni `mcp-smoke.mjs`.
+
+## Claude 2026-12-23 — clic en el universo (v0.2.16)
+
+- Entrar en un grupo abre el panel con su contenido y una miga «Universo / proyecto» (`BlackHoleView`); `node.pin` rotula los scripts del grupo abierto.
+- La vista previa se cierra al seleccionar; el clic usa la estrella resaltada. Vuelos de cámara de 0,75 s.
+- La nebulosa se sube cuando llega del worker; el mapa arranca sin esperarla.
+- Comprobado con clics reales por CDP en el exe release. Sin cambios en Rust.

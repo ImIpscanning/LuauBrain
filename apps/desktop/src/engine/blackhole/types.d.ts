@@ -4,6 +4,8 @@ export interface Region { center: number[]; spread: number[]; density: number; e
 export interface MapNode {
   title: string; region: string; path: string; degree: number; ideas?: string[];
   category?: string; color?: string; position?: number[];
+  /** LuauBrain: always labelled while its region is open. */
+  pin?: boolean;
 }
 export interface MapGraph { nodes: MapNode[]; edges: Edge[]; regions: Record<string, Region> }
 export interface SelectInfo { index: number | null; idea: { page: number; k: number; title: string } | null; event: PointerEvent | null }

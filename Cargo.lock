@@ -59,7 +59,7 @@ dependencies = [
 
 [[package]]
 name = "brain-cli"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "brain-core",
  "brain-indexer",
@@ -70,7 +70,7 @@ dependencies = [
 
 [[package]]
 name = "brain-core"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "directories",
  "schemars",
@@ -83,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "brain-graph"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "brain-core",
  "brain-indexer",
@@ -97,7 +97,7 @@ dependencies = [
 
 [[package]]
 name = "brain-indexer"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "brain-core",
  "brain-luau",
@@ -113,7 +113,7 @@ dependencies = [
 
 [[package]]
 name = "brain-luau"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "brain-core",
  "full_moon",
@@ -122,7 +122,7 @@ dependencies = [
 
 [[package]]
 name = "brain-mcp"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "brain-core",
  "brain-graph",
@@ -138,7 +138,7 @@ dependencies = [
 
 [[package]]
 name = "brain-memory"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "brain-core",
  "rusqlite",
@@ -150,7 +150,7 @@ dependencies = [
 
 [[package]]
 name = "brain-search"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "brain-core",
  "brain-memory",

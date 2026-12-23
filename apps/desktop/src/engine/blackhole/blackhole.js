@@ -66,7 +66,7 @@ export function createBlackHole(container, graph, options = {}) {
   const view = {...defaultView};
   let region = null;
   let cameraMove = null;
-  const cameraDuration = 1200;
+  const cameraDuration = 750; // LuauBrain: was 1200; clicks are ignored during a flight
   let selected = null;
   let hovered = null;
   let hoveredIdea = null;
@@ -514,6 +514,19 @@ export function createBlackHole(container, graph, options = {}) {
     hubLayer.inert = !!cameraMove || !!region;
     hubLayer.style.opacity = hubLight;
     if (hubLight > 0) positionHubs(camera);
+    // LuauBrain: inside a group its scripts (`node.pin`) keep their name on screen.
+    if (region && !cameraMove && selected === null) {
+      ctx.font = '500 12px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#efefef';
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 6;
+      for (const p of projected) {
+        const n = nodes[p.i];
+        if (n.pin && n.region === region && p.i !== hovered) ctx.fillText(n.title, p.x, p.y - p.radius - 8);
+      }
+      ctx.textAlign = 'start';
+      ctx.shadowBlur = 0;
+    }
     const ideaLabel = hoveredIdea === null ? null : projectedIdeas.find(p => p.n === hoveredIdea);
     const label = ideaLabel || projected.find(point => point.i === (hovered ?? selected));
     if (label && !cameraMove) {
@@ -732,7 +745,7 @@ export function createBlackHole(container, graph, options = {}) {
     let best = null;
     for (const p of projected) {
       const d = Math.hypot(p.x - x, p.y - y);
-      if (d <= p.radius + 4 && (!best || d < best.d)) best = {d, page: p.i, idea: null};
+      if (d <= p.radius + 10 && (!best || d < best.d)) best = {d, page: p.i, idea: null};
     }
     for (const p of projectedIdeas) {
       const d = Math.hypot(p.x - x, p.y - y);
@@ -748,7 +761,9 @@ export function createBlackHole(container, graph, options = {}) {
 
   on(canvas, 'pointerdown', event => {
     if (cameraMove || drag || event.button !== 0) return;
-    drag = {id: event.pointerId, x: event.clientX, y: event.clientY, moved: false, hit: pick(event)};
+    drag = {id: event.pointerId, x: event.clientX, y: event.clientY, moved: false,
+      // LuauBrain: stars keep moving under a still pointer; the highlighted one is what the user is clicking.
+      hit: hovered !== null && hoveredIdea === null ? {page: hovered, idea: null} : pick(event)};
     canvas.setPointerCapture(event.pointerId);
   });
   on(canvas, 'pointermove', event => {
@@ -888,7 +903,7 @@ export function createBlackHole(container, graph, options = {}) {
   if (intro && !reducedMotion.matches) {
     const origin = {center: [0, 0, 0], zoom: .42, yaw: -.75, pitch: -.62};
     Object.assign(view, origin);
-    cameraMove = {start: win.performance.now(), duration: 2400, fraction: 0, origin, destination: defaultView,
+    cameraMove = {start: win.performance.now(), duration: 1000, fraction: 0, origin, destination: defaultView,
       startVisibility: new Map(clusters.map(c => [c.name, regionOpacity(c.name)])), startHubs: hubOpacity()};
   }
   draw();

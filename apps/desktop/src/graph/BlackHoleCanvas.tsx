@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { BootMark } from '../components/BootMark';
 import '../engine/blackhole/blackhole.css';
 import { createBlackHole } from '../engine/blackhole/blackhole.js';
+import { preloadSky } from '../engine/blackhole/sky.js';
 import { warmUp } from '../engine/blackhole/warmup.js';
 import type { BlackHole, MapGraph, MapNode, Quality } from '../engine/blackhole/types';
 
@@ -57,6 +58,7 @@ export const BlackHoleCanvas = forwardRef<BlackHoleHandle, Props>(function Black
       if (cancelled) return;
       start(el);
       setReady(true);
+      void preloadSky().then(() => engine.current?.resize()); // redraw with the nebula even if paused
     });
     const start = (el: HTMLElement) => { try {
       engine.current = createBlackHole(el, graphRef.current, {
@@ -72,6 +74,7 @@ export const BlackHoleCanvas = forwardRef<BlackHoleHandle, Props>(function Black
         onFps: fps => callbacks.current.onFps?.(fps),
       });
       introPlayed.current = true;
+      callbacks.current.onRegionChange?.(null); // a new engine always starts outside every group
       engine.current.setOverlayOpen(wanted.current.overlay);
       engine.current.setMotion(callbacks.current.motion);
       if (wanted.current.selected !== null) engine.current.select(wanted.current.selected);

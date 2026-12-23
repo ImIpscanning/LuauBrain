@@ -2,11 +2,12 @@ import { render, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { BlackHoleCanvas } from './BlackHoleCanvas';
 
+vi.mock('../engine/blackhole/sky.js', () => ({ preloadSky: () => Promise.resolve() }));
 vi.mock('../engine/blackhole/warmup.js', () => ({ warmUp: () => Promise.resolve() }));
 vi.mock('../engine/blackhole/blackhole.js', () => ({
   createBlackHole: (el: HTMLElement) => {
     el.classList.add('sbbh');
-    return { destroy() {}, update() {}, setMotion() {}, setOverlayOpen() {}, select() {} };
+    return { destroy() {}, update() {}, resize() {}, setMotion() {}, setOverlayOpen() {}, select() {} };
   },
 }));
 
