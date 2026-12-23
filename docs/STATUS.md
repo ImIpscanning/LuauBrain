@@ -62,3 +62,10 @@ Medido por CDP en la app real (Intel UHD 630, 1280x800 @125%): comandos Rust 4�
 ## Claude 2026-12-12 — edición de scripts por MCP (v0.2.11)
 
 Por petición explícita del propietario: `code_file_edit` (`edit_file`, reemplazos únicos, todo-o-nada vía `save_file` con hash), `code_file_write` (`write_file`, reemplazo atómico) y `code_file_delete` (`trash_file`, confirm=true, mueve a `.papelera/`). También corregido en 0.2.10: el indexador usaba el límite de 64 KiB de memorias (`check_credentials` separado de `check_text`).
+
+## Claude 2026-12-23 — arranque y animaciones (v0.2.15)
+
+- Medido con el exe release por CDP (UHD 630), desde la navegación, 0.2.14 → 0.2.15: primera pintura 356 → 60 ms; congelación con caché 449 → 0 ms (ningún hueco > 120 ms); sin caché 1634 → 364 ms; universo creado 771 → 445 ms. Todas las pestañas a 60 fps.
+- Monaco solo se carga al abrir un script (JS inicial de ~4 MB a 360 KB); nebulosa en un worker; `warmup.js` precompila los shaders con `KHR_parallel_shader_compile`.
+- `index.html` no puede llevar `<style>` en línea: Tauri añade un nonce a `style-src` y Monaco pierde sus colores (prueba `index-html.test.ts`).
+- 21 pruebas UI, typecheck y eslint pasan. No ejecutado en esta versión: pruebas Rust (sin cambios en Rust) ni `mcp-smoke.mjs`.

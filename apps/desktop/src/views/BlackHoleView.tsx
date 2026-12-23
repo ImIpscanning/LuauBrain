@@ -5,16 +5,20 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supportsWebGL2 } from '../engine/blackhole/blackhole.js';
+import { preloadSky } from '../engine/blackhole/sky.js';
 import { adaptGraph, neighboursOf, type GroupBy } from '../graph/adapter';
 import { BlackHoleCanvas, type BlackHoleHandle } from '../graph/BlackHoleCanvas';
 import { Graph2D } from '../graph/Graph2D';
 import { HoverPreview, type HoverTarget } from '../graph/HoverPreview';
 import { FAMILIES, FAMILY_COLORS, FAMILY_LABELS, familyOf, type NodeFamily } from '../graph/palette';
+import { BootMark } from '../components/BootMark';
 import { ErrorState, Segmented } from '../components/ui';
 import { useQuery } from '../lib/useQuery';
 import { useApp } from '../state/app';
 import { prefersReducedMotion, useSettings } from '../state/settings';
 
+// Start the nebula right away: it is computed in a worker while the interface loads.
+void preloadSky();
 const webgl2 = typeof document !== 'undefined' && supportsWebGL2(document);
 
 export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
@@ -114,7 +118,7 @@ export function BlackHoleView({ overlayOpen }: { overlayOpen: boolean }) {
 
   let map;
   if (graphQ.status === 'error' && !graphQ.data) map = overlayOpen ? null : <div className="stage-empty"><ErrorState error={graphQ.error} onRetry={graphQ.reload} what="el grafo" /></div>;
-  else if (!adapted) map = <div className="stage-empty"><div className="spinner" /></div>;
+  else if (!adapted) map = <BootMark />;
   else if (!hasNodes) {
     map = overlayOpen ? null : (
       <div className="stage-empty">

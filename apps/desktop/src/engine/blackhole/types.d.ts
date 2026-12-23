@@ -21,6 +21,8 @@ export interface BlackHoleOptions {
   /** LuauBrain: overrides the OS prefers-reduced-motion setting. */
   reducedMotion?: boolean;
   maxFps?: number;
+  /** LuauBrain: opening camera flight. */
+  intro?: boolean;
 }
 export interface BlackHole {
   update(graph: MapGraph): void;

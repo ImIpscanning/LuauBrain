@@ -16,7 +16,7 @@
 
 **Memoria local para tus proyectos Luau/Roblox, con un agujero negro 3D para explorarla y un servidor MCP para Claude Desktop y Claude Code.**
 
-[Descargar](https://github.com/ImIpscanning/LuauBrain/releases/latest) · [Release 0.2.14](https://github.com/ImIpscanning/LuauBrain/releases/tag/v0.2.14) · [Issues](https://github.com/ImIpscanning/LuauBrain/issues)
+[Descargar](https://github.com/ImIpscanning/LuauBrain/releases/latest) · [Release 0.2.15](https://github.com/ImIpscanning/LuauBrain/releases/tag/v0.2.15) · [Issues](https://github.com/ImIpscanning/LuauBrain/issues)
 
 </div>
 
@@ -30,7 +30,7 @@
 
 **LuauBrain** guarda en tu PC lo que aprendes de tus proyectos Luau: decisiones, errores, soluciones, snippets y el índice de tus scripts. Cada script y cada función se convierte en una estrella orbitando un agujero negro; Claude puede leer y guardar esas memorias a través de MCP.
 
-> **Versión de vista previa (0.2.14).** Funciona en Windows 10/11 x64. El instalador aún no está firmado y el Luau LSP completo (tipos, autocompletado) llegará más adelante; hoy el editor marca errores de sintaxis.
+> **Versión de vista previa (0.2.15).** Funciona en Windows 10/11 x64. El instalador aún no está firmado y el Luau LSP completo (tipos, autocompletado) llegará más adelante; hoy el editor marca errores de sintaxis.
 
 ---
 
@@ -78,7 +78,7 @@ Vista 2D de respaldo y ajustes de calidad gráfica
 
 ## Instalación
 
-1. Descarga **`LuauBrain_0.2.14_x64-setup.exe`** desde [Releases](https://github.com/ImIpscanning/LuauBrain/releases/latest).
+1. Descarga **`LuauBrain_0.2.15_x64-setup.exe`** desde [Releases](https://github.com/ImIpscanning/LuauBrain/releases/latest).
 2. Si SmartScreen avisa (instalador sin firmar): **Más información → Ejecutar de todas formas**.
 3. Abre **LuauBrain** desde el menú Inicio.
 
@@ -183,7 +183,7 @@ luaubrain export PROJECT_UUID "C:\Backups\memorias.json"
 
 ## Documentación
 
-[Contratos](docs/CONTRACTS.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Estado](docs/STATUS.md) · [Mediciones](docs/BENCHMARKS.md) · [Notas de la 0.2.14](docs/releases/v0.2.14.md) · [Qué falta](docs/TODO.md)
+[Contratos](docs/CONTRACTS.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Estado](docs/STATUS.md) · [Mediciones](docs/BENCHMARKS.md) · [Notas de la 0.2.15](docs/releases/v0.2.15.md) · [Qué falta](docs/TODO.md)
 
 ## Créditos
 

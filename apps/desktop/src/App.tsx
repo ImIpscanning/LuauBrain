@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { createBackend } from './api';
+import { BootMark } from './components/BootMark';
 import { Shell } from './shell/Shell';
 import { useApp } from './state/app';
 
@@ -25,6 +26,6 @@ export function App() {
     });
   }, [backend, bump, setIndexProgress]);
 
-  if (!backend) return <div className="state" style={{ height: '100%' }}><div className="spinner" /></div>;
+  if (!backend) return <BootMark />;
   return <Shell />;
 }

@@ -31,3 +31,5 @@ LuauBrain changes:
 - LuauBrain: sky redraws at 20 Hz (sky.js).
 - LuauBrain: adaptive render scale uses 4 fixed levels with long settle times (fewer canvas reallocations, no stutter).
 - LuauBrain: fewer lens ray-march steps when zoomed in; sky at 15 Hz; 5 render-scale levels.
+- LuauBrain: the nebula is computed in a worker and uploaded at 1024x512 (`skyPixels.js`, `skyWorker.js`); shaders are pre-compiled without blocking (`warmup.js`).
+- LuauBrain: `options.intro` plays one opening camera flight (blackhole.js).

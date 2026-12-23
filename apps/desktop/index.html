@@ -6,9 +6,12 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" type="image/png" href="/logo.png" />
     <title>LuauBrain</title>
+    <!-- Painted before any script runs, so the window is never blank. Must stay a file: with an inline <style>, Tauri
+         adds a nonce to style-src, which disables 'unsafe-inline' and blocks the styles Monaco creates (no colours). -->
+    <link rel="stylesheet" href="/boot.css" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot"><i></i><i></i><img src="/logo.png" alt="" width="56" height="56" /></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

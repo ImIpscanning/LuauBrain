@@ -2,7 +2,7 @@
 // Originally from second-brain-black-hole 0.1.3, Copyright (c) 2026 williamwasen, MIT License (see ./LICENSE).
 // LuauBrain adaptations (see ./NOTICE.md): per-node colours, quality tiers, FPS cap.
 // graph = {nodes, edges, regions}; see README "Data format".
-import { createSkyRenderer, releaseSpaceSkyCanvas } from './sky.js';
+import { createSkyRenderer } from './sky.js';
 import { createLensRenderer, lensRadius, randomSource } from './lensing.js';
 
 // True when this browser can draw the black hole. Hosts can show a message instead.
@@ -31,7 +31,7 @@ export function createBlackHole(container, graph, options = {}) {
   const {onSelect, onRegionChange, onCoreClick, onFps, onMotionChange, onHover, readingPanel = true,
     label = 'Interactive 3D map of your notes. Drag to rotate, scroll to zoom.',
     // LuauBrain: 'high' = original; 'medium' = no WebGL sky, lens at 1x; 'low' = no sky, lens at .7x, fewer beads.
-    quality = 'high', maxFps = 0, reducedMotion: reducedOverride} = options;
+    quality = 'high', maxFps = 0, reducedMotion: reducedOverride, intro = false} = options;
   const frameBudget = maxFps > 0 ? 1000 / maxFps : 0;
   let lastFrameAt = 0;
   const doc = container.ownerDocument, win = doc.defaultView;
@@ -851,7 +851,7 @@ export function createBlackHole(container, graph, options = {}) {
     countFrame(now);
     if (cameraMove) {
       const {start, origin, destination} = cameraMove;
-      const fraction = Math.max(0, Math.min(1, (now - start) / cameraDuration));
+      const fraction = Math.max(0, Math.min(1, (now - start) / (cameraMove.duration ?? cameraDuration)));
       cameraMove.fraction = fraction;
       const eased = fraction ** 3 * (10 - 15 * fraction + 6 * fraction ** 2);
       const mix = (from, to) => from + (to - from) * eased;
@@ -884,7 +884,13 @@ export function createBlackHole(container, graph, options = {}) {
   }
 
   setGraph(graph);
-  releaseSpaceSkyCanvas();
+  // LuauBrain: opening shot, the camera glides in from afar once.
+  if (intro && !reducedMotion.matches) {
+    const origin = {center: [0, 0, 0], zoom: .42, yaw: -.75, pitch: -.62};
+    Object.assign(view, origin);
+    cameraMove = {start: win.performance.now(), duration: 2400, fraction: 0, origin, destination: defaultView,
+      startVisibility: new Map(clusters.map(c => [c.name, regionOpacity(c.name)])), startHubs: hubOpacity()};
+  }
   draw();
   frameId = win.requestAnimationFrame(animate);
 

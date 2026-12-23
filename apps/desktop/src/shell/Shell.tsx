@@ -1,7 +1,7 @@
 // Layout of the prototype: full-screen universe underneath, header with brand block and pill buttons,
 // modules open as the centred glass sheet (#home-panel), nodes as the right aside.
 import { Command, X } from 'lucide-react';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { dropTypes, pushDrop } from '../lib/drop';
 import { useQuery } from '../lib/useQuery';
 import { useApp, type ViewId } from '../state/app';
@@ -121,13 +121,41 @@ export function Shell() {
   }, [go]);
 
   const sheetOpen = view !== 'blackhole';
+  // The sheet stays mounted for its short exit animation after going back to the universe.
+  const [sheet, setSheet] = useState<Exclude<ViewId, 'blackhole'> | null>(view === 'blackhole' ? null : view);
+  if (view !== 'blackhole' && sheet !== view) setSheet(view);
+  useEffect(() => {
+    if (view !== 'blackhole') return;
+    const timer = setTimeout(() => setSheet(null), document.documentElement.dataset.motion === 'reduce' ? 0 : 190);
+    return () => clearTimeout(timer);
+  }, [view]);
+
+  // A light that slides to the active section.
+  const nav = useRef<HTMLElement>(null);
+  const glide = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const place = () => {
+      const active = nav.current?.querySelector<HTMLElement>('[aria-pressed="true"]'), light = glide.current;
+      if (!light) return;
+      light.style.opacity = active ? '1' : '0';
+      if (active) { light.style.width = `${active.offsetWidth}px`; light.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`; }
+    };
+    place();
+    // The pills move when fonts, the project selector or the window size change.
+    if (typeof ResizeObserver === 'undefined' || !nav.current) return;
+    const watch = new ResizeObserver(place);
+    watch.observe(nav.current);
+    for (const pill of nav.current.querySelectorAll('.pill')) watch.observe(pill);
+    return () => watch.disconnect();
+  }, [view, settings.uiScale]);
   return (
     <main className="app">
       {dragging && <div className="drop-hint" aria-live="polite"><span>Suelta tus scripts .lua / .luau / .md para subirlos al proyecto</span></div>}
       <BlackHoleView overlayOpen={sheetOpen} />
       <header className="header">
         <BrandBlock />
-        <nav className="nav" aria-label="Secciones">
+        <nav className="nav" aria-label="Secciones" ref={nav}>
+          <span className="nav-glide" ref={glide} aria-hidden="true" />
           {HEADER_NAV.map(id => {
             const n = NAV.find(x => x.id === id)!;
             return (
@@ -142,16 +170,16 @@ export function Shell() {
         <button className="pill" onClick={() => setPalette(true)} aria-label="Abrir paleta de comandos" title="Ctrl+K"><Command /></button>
         <button className="pill" aria-expanded={!sheetOpen && inspectorOpen} onClick={() => { if (sheetOpen) go('blackhole'); useApp.getState().setInspector(sheetOpen || !inspectorOpen); }}>Nodos</button>
       </header>
-      {sheetOpen && (
-        <section className="sheet" role="dialog" aria-label={labelOf(view)}>
+      {sheet && (
+        <section className={`sheet${sheetOpen ? '' : ' closing'}`} role="dialog" aria-label={labelOf(sheet)} inert={!sheetOpen}>
           <div className="sheet-top">
-            <h2>{labelOf(view)}</h2>
+            <h2 key={sheet}>{labelOf(sheet)}</h2>
             <div className="spacer" />
-            <button className="close" aria-label={`Cerrar ${labelOf(view)}`} title="Esc" onClick={() => go('blackhole')}><X /></button>
+            <button className="close" aria-label={`Cerrar ${labelOf(sheet)}`} title="Esc" onClick={() => go('blackhole')}><X /></button>
           </div>
           <div className="sheet-body">
             <Suspense fallback={<div className="state"><div className="spinner" /></div>}>
-              <Sheet id={view} />
+              <Sheet id={sheet} />
             </Suspense>
           </div>
         </section>

@@ -1,15 +1,19 @@
 import { Check, Copy, FileCode2, Trash2, FilePlus2, FileText, Save, Search as SearchIcon, Upload } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { onDrop, takeDrop } from '../lib/drop';
 import { normalizeError, type LuauDiagnostic } from '../api/backend';
 import type { FileContent } from '../api/contracts';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui';
-import { Editor, revealLine } from '../Editor';
 import { useQuery } from '../lib/useQuery';
 import { useApp } from '../state/app';
 import { useDebounced } from './SearchView';
 
 /** Project file explorer + Monaco editor. Saves only when the file on disk is unchanged; never runs code. */
+// Monaco is by far the heaviest part of the app: it loads with the first opened script, never at start-up.
+const loadEditor = () => import('../Editor');
+const Editor = lazy(() => loadEditor().then(m => ({ default: m.Editor })));
+const revealLine = (line: number) => void loadEditor().then(m => m.revealLine(line));
+
 const folderOf = (path: string) => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
 
 export function ScriptsView() {
@@ -204,11 +208,11 @@ export function ScriptsView() {
                 <div className="scripts-bar">
                   <span className="mono">{file.relative_path}{dirty ? ' •' : ''}</span>
                   <span className="muted">{isLuau ? (text.length > 2_000_000 ? 'Archivo grande: sin revisión en directo' : diagnostics.length ? `${diagnostics.length} error(es) de sintaxis` : 'Sintaxis correcta') : 'Markdown'}</span>
-                  <button className="btn btn-sm" onClick={() => { void navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}>{copied ? <Check /> : <Copy />}{copied ? 'Copiado' : 'Copiar código'}</button>
+                  <button className="btn btn-sm" onClick={() => { void navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}>{copied ? <Check className="pop" /> : <Copy />}{copied ? 'Copiado' : 'Copiar código'}</button>
                   <button className="btn btn-sm btn-danger" onClick={() => void remove()} title="Mueve el archivo a la carpeta .papelera del proyecto"><Trash2 />Eliminar</button>
                   <button className="btn btn-sm" disabled={!dirty || saving} onClick={() => void save()}><Save />{saving ? 'Guardando…' : 'Guardar'}</button>
                 </div>
-                <Editor value={text} onChange={setText} language={isLuau ? 'lua' : 'markdown'} diagnostics={isLuau && text.length <= 2_000_000 ? diagnostics : undefined} onSave={() => void save()} label={`Editor de ${file.relative_path}`} />
+                <Suspense fallback={<div className="editor editor-loading"><Skeleton rows={12} /></div>}><Editor value={text} onChange={setText} language={isLuau ? 'lua' : 'markdown'} diagnostics={isLuau && text.length <= 2_000_000 ? diagnostics : undefined} onSave={() => void save()} label={`Editor de ${file.relative_path}`} /></Suspense>
               </>
             )}
           </section>
